@@ -6,7 +6,7 @@
 //! By default OT Screener uses a small built-in neutral catalog (common fields such
 //! as name, description, close, change, volume, `market_cap_basic`, RSI, and
 //! Recommend.All). Users can supply a custom JSON catalog at runtime via
-//! `OT_SCREENER_FIELDS`, `fields_path` in ot-screener.toml, --fields <PATH>, or
+//! `OT_SCREENER_FIELDS`, `fields_path` in ot-screener.toml, `--fields <PATH>`, or
 //! [`load_catalog_from_file`].
 
 use crate::error::{OtScreenerError, Result};
@@ -282,7 +282,7 @@ impl FieldDef {
         cloned
     }
 
-    /// Returns a copy with a historical lookback suffix (e.g. close[1]).
+    /// Returns a copy with a historical lookback suffix (e.g. `close[1]`).
     #[must_use]
     pub fn with_history(&self, bars: u32) -> Self {
         let mut cloned = self.clone();

@@ -34,7 +34,7 @@ jobs:
       - name: Install cargo-audit and cargo-deny
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-audit@0.22.0,cargo-deny@0.20.2
+          tool: cargo-audit@0.23.0,cargo-deny@0.22.3
 
       - name: Audit
         run: make audit
