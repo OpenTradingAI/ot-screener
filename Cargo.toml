@@ -94,6 +94,10 @@ path = "examples/example_crypto.rs"
 name = "manual_test"
 path = "examples/manual_test.rs"
 
+[[example]]
+name = "scan_to_webhook"
+path = "examples/scan_to_webhook.rs"
+
 [profile.release]
 lto = true
 codegen-units = 1

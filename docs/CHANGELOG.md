@@ -2,6 +2,12 @@
 
 All notable changes to OT Screener are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `scan_to_webhook` example: scan several crypto pairs once and notify a webhook, with daily deduplication and dry run by default. Example idea by Michael Benjamin (Nyria).
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

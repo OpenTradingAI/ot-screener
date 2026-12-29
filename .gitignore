@@ -14,6 +14,10 @@ ot-screener.toml
 /docs/api-rust/**
 !/docs/api-rust/README.md
 
+# Webhook example deduplication state
+scan-to-webhook-state.json
+scan-to-webhook-state.json.tmp
+
 .cargo
 .cache-ot/
 .ot-screener-history
