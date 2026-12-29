@@ -4,6 +4,8 @@ All notable changes to OT Screener are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - Optional webhook request signing (`OT_SCREENER_WEBHOOK_SECRET`) with HMAC-SHA256.
