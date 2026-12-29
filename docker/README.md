@@ -49,8 +49,12 @@ docker run -it --rm -e ENABLE_MCP=0 "$IMAGE" ot-screener
 
 # One-shot CLI (print and exit; MCP not started)
 docker run --rm "$IMAGE" ot-screener --help
+docker run --rm "$IMAGE" --help
+docker run --rm "$IMAGE" --version
 docker run --rm "$IMAGE" ot-screener payload crypto --limit 2
 ```
+
+A leading flag is forwarded to the `ot-screener` CLI. To select another binary, pass its name first.
 
 | Env | Default | Meaning |
 | --- | --- | --- |
