@@ -29,7 +29,7 @@ The image runs MCP over **HTTP on port 6790** (not stdio). See
 [`docker/README.md`](../../docker/README.md).
 
 ```bash
-docker run -d -p 6790:6790 open-trading-ai/ot-screener:dev
+docker run -d -p 6790:6790 ghcr.io/open-trading-ai/ot-screener:dev
 ```
 
 ## Tools (summary)

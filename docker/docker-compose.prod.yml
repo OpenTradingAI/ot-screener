@@ -1,7 +1,7 @@
 services:
   ot-screener:
     container_name: ot-screener
-    image: open-trading-ai/ot-screener:latest
+    image: ghcr.io/open-trading-ai/ot-screener:latest
     ports:
       - "6790:6790"
     environment:

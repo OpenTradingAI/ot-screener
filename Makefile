@@ -276,10 +276,23 @@ ci: lint test doc audit deny
 COMPOSE_PROD ?= docker/docker-compose.prod.yml
 COMPOSE_TEST ?= docker/docker-compose.test.yml
 
+# Optional CI-provided OCI labels: one key=value pair per line.
+OCI_LABEL_FILE ?=
+APP_REVISION ?=
+OCI_LOAD_LABELS = set --; \
+	if [ -n "$(OCI_LABEL_FILE)" ]; then \
+		if [ ! -r "$(OCI_LABEL_FILE)" ]; then echo "Cannot read OCI_LABEL_FILE" >&2; exit 1; fi; \
+		while IFS= read -r label || [ -n "$$label" ]; do \
+			[ -z "$$label" ] || set -- "$$@" --label "$$label"; \
+		done < "$(OCI_LABEL_FILE)"; \
+	fi;
+
 docker-build:
-	DOCKER_BUILDKIT=$(DOCKER_BUILDKIT) docker build \
+	$(OCI_LOAD_LABELS) \
+	DOCKER_BUILDKIT=$(DOCKER_BUILDKIT) docker build "$$@" \
 		--network=host \
 		--build-arg APP_VERSION=$(APP_VERSION) \
+		--build-arg APP_REVISION=$(APP_REVISION) \
 		-t $(HUB_IMAGE):$(TAG) \
 		-t $(HUB_IMAGE):$(APP_VERSION) \
 		-t $(GHCR_IMAGE):$(TAG) \
@@ -288,10 +301,12 @@ docker-build:
 		.
 
 docker-build-no-cache:
-	DOCKER_BUILDKIT=$(DOCKER_BUILDKIT) docker build \
+	$(OCI_LOAD_LABELS) \
+	DOCKER_BUILDKIT=$(DOCKER_BUILDKIT) docker build "$$@" \
 		--no-cache \
 		--network=host \
 		--build-arg APP_VERSION=$(APP_VERSION) \
+		--build-arg APP_REVISION=$(APP_REVISION) \
 		-t $(HUB_IMAGE):$(TAG) \
 		-t $(HUB_IMAGE):$(APP_VERSION) \
 		-t $(GHCR_IMAGE):$(TAG) \
@@ -301,9 +316,11 @@ docker-build-no-cache:
 
 ## Build once and tag :dev for Docker Hub and GHCR.
 docker-build-dev:
-	DOCKER_BUILDKIT=$(DOCKER_BUILDKIT) docker build \
+	$(OCI_LOAD_LABELS) \
+	DOCKER_BUILDKIT=$(DOCKER_BUILDKIT) docker build "$$@" \
 		--network=host \
 		--build-arg APP_VERSION=$(APP_VERSION) \
+		--build-arg APP_REVISION=$(APP_REVISION) \
 		-t ot-screener:dev \
 		-t $(HUB_IMAGE):dev \
 		-t $(GHCR_IMAGE):dev \

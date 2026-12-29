@@ -32,7 +32,20 @@ jobs:
         run: sudo apt-get install -y make
 
       - name: Build Docker image :dev
-        run: make docker-build-dev
+        shell: bash
+        run: |
+          revision="$(git rev-parse HEAD)"
+          cat > "$RUNNER_TEMP/oci-labels" <<EOF
+          org.opencontainers.image.title=ot-screener
+          org.opencontainers.image.description=Rust market screener with CLI, MCP server and TUI (:6790)
+          org.opencontainers.image.source=https://github.com/open-trading-ai/ot-screener
+          org.opencontainers.image.url=https://open-trading-ai.github.io/ot-screener/
+          org.opencontainers.image.licenses=Apache-2.0
+          org.opencontainers.image.vendor=OpenTrading
+          org.opencontainers.image.version=dev
+          org.opencontainers.image.revision=$revision
+          EOF
+          make docker-build-dev APP_VERSION=dev APP_REVISION="$revision" OCI_LABEL_FILE="$RUNNER_TEMP/oci-labels"
 
       # Personal GHCR before org GHCR (avoids cross-namespace blob mount errors).
       - name: Log in to personal GHCR

@@ -3,7 +3,7 @@
 # Default: TUI + MCP HTTP on :6790 (see ot-screener-entrypoint).
 # Build context: repository root.
 #
-#   docker build -f docker/Dockerfile -t open-trading-ai/ot-screener:latest .
+#   docker build -f docker/Dockerfile -t ghcr.io/open-trading-ai/ot-screener:latest .
 #   make docker-build && make docker-push
 #
 # Builder: Debian 13 (trixie). Runtime: distroless cc-debian13 (no apt/perl/shell).
@@ -96,11 +96,15 @@ ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
 
 EXPOSE 6790
 
+ARG APP_REVISION=""
+
 LABEL org.opencontainers.image.title="ot-screener" \
-      org.opencontainers.image.description="Generic market screener engine with CLI, MCP server and TUI" \
-      org.opencontainers.image.vendor="OpenTrading" \
+      org.opencontainers.image.description="Rust market screener with CLI, MCP server and TUI (:6790)" \
+      org.opencontainers.image.source="https://github.com/open-trading-ai/ot-screener" \
+      org.opencontainers.image.url="https://open-trading-ai.github.io/ot-screener/" \
       org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.vendor="OpenTrading" \
       org.opencontainers.image.version="${APP_VERSION}" \
-      org.opencontainers.image.source="https://github.com/open-trading-ai/ot-screener"
+      org.opencontainers.image.revision="${APP_REVISION}"
 
 ENTRYPOINT ["/usr/local/bin/ot-screener-entrypoint"]

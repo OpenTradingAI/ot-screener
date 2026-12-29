@@ -72,10 +72,10 @@ Run locally before releases (`make audit` / `make deny`).
 ```bash
 make docker-build-dev   # :dev tags (Hub + GHCR names)
 
-docker pull open-trading-ai/ot-screener:dev
-docker run -d -p 6790:6790 open-trading-ai/ot-screener:dev
-docker run -it -p 6790:6790 open-trading-ai/ot-screener:dev
-docker run --rm open-trading-ai/ot-screener:dev ot-screener --help
+docker pull ghcr.io/open-trading-ai/ot-screener:dev
+docker run -d -p 6790:6790 ghcr.io/open-trading-ai/ot-screener:dev
+docker run -it -p 6790:6790 ghcr.io/open-trading-ai/ot-screener:dev
+docker run --rm ghcr.io/open-trading-ai/ot-screener:dev ot-screener --help
 ```
 
 Image ships CLI, TUI, and MCP (HTTP on **6790**). See [docker/README.md](../../docker/README.md).
