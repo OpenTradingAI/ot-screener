@@ -13,12 +13,15 @@ on:
     paths-ignore:
       - '**.md'
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   build_and_test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Swatinem cache
         uses: Swatinem/rust-cache@v2
@@ -59,7 +62,7 @@ jobs:
           cargo build --release --features apps --bin ot-screener-tui
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ot-screener-binaries
           path: |
