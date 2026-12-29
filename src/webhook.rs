@@ -20,10 +20,16 @@ pub const DEFAULT_STATE_FILE: &str = "./ot-screener-webhook-state.json";
 /// Webhook destination and delivery settings. There is no default destination.
 #[derive(Clone, PartialEq, Eq)]
 pub struct WebhookConfig {
-    /// HTTP(S) endpoint receiving a JSON POST; must be configured by the user.
+    /// HTTPS endpoint receiving a JSON POST (HTTP only for local testing); must be configured by the user.
     pub url: Option<String>,
     /// Optional bearer token.
     pub token: Option<String>,
+    /// Optional secret used to sign requests with HMAC-SHA256.
+    pub secret: Option<String>,
+    /// Optional top-level field in the JSON response used to check delivery.
+    pub success_field: Option<String>,
+    /// String values of `success_field` that mean the alert was delivered.
+    pub success_values: Vec<String>,
     /// Message template: {symbol}, {ticker}, {exchange}, or selected column labels.
     pub message: String,
     /// File recording successfully delivered alerts.
@@ -37,6 +43,9 @@ impl Default for WebhookConfig {
         Self {
             url: None,
             token: None,
+            secret: None,
+            success_field: None,
+            success_values: Vec::new(),
             message: "Alert: {ticker}".to_string(),
             state_file: PathBuf::from(DEFAULT_STATE_FILE),
             timeout_secs: 15,
@@ -49,6 +58,9 @@ impl fmt::Debug for WebhookConfig {
         f.debug_struct("WebhookConfig")
             .field("url", &self.url.as_ref().map(|_| "[REDACTED]"))
             .field("token", &self.token.as_ref().map(|_| "[REDACTED]"))
+            .field("secret", &self.secret.as_ref().map(|_| "[REDACTED]"))
+            .field("success_field", &self.success_field)
+            .field("success_values", &self.success_values)
             .field("message", &self.message)
             .field("state_file", &self.state_file)
             .field("timeout_secs", &self.timeout_secs)
@@ -80,7 +92,16 @@ impl WebhookConfig {
             self.timeout_secs = parse_timeout(val)?;
             return Ok(());
         }
-        if !matches!(key, "url" | "token" | "message" | "state_file") {
+        if !matches!(
+            key,
+            "url"
+                | "token"
+                | "secret"
+                | "success_field"
+                | "success_values"
+                | "message"
+                | "state_file"
+        ) {
             return Err(invalid());
         }
         let value = crate::config::unquote_toml_str(val).map_err(|_| invalid())?;
@@ -96,6 +117,16 @@ impl WebhookConfig {
         match key {
             "url" => self.url = Some(value.to_string()),
             "token" => self.token = Some(value.to_string()),
+            "secret" => self.secret = Some(value.to_string()),
+            "success_field" => self.success_field = Some(value.to_string()),
+            "success_values" => {
+                self.success_values = value
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|v| !v.is_empty())
+                    .map(str::to_string)
+                    .collect();
+            }
             "message" => value.clone_into(&mut self.message),
             "state_file" => self.state_file = PathBuf::from(value),
             _ => {}
@@ -110,6 +141,9 @@ impl WebhookConfig {
         for (suffix, key) in [
             ("URL", "url"),
             ("TOKEN", "token"),
+            ("SECRET", "secret"),
+            ("SUCCESS_FIELD", "success_field"),
+            ("SUCCESS_VALUES", "success_values"),
             ("MESSAGE", "message"),
             ("STATE_FILE", "state_file"),
         ] {
@@ -124,6 +158,19 @@ impl WebhookConfig {
             }
         }
         Ok(())
+    }
+
+    fn accepts(&self, body: &str) -> bool {
+        let Some(field) = self.success_field.as_deref() else {
+            return true;
+        };
+        serde_json::from_str::<Value>(body)
+            .ok()
+            .as_ref()
+            .and_then(|v| v.as_object())
+            .and_then(|v| v.get(field))
+            .and_then(Value::as_str)
+            .is_some_and(|v| self.success_values.iter().any(|allowed| allowed == v))
     }
 
     /// Renders the message for one row in a single pass.
@@ -225,6 +272,17 @@ pub enum WebhookEvent {
         /// Response body, with the configured token redacted.
         body: String,
     },
+    /// The receiver returned a 2xx response that did not match the configured success check.
+    Rejected {
+        /// Full instrument identifier.
+        symbol: String,
+        /// Rendered message.
+        message: String,
+        /// HTTP status code.
+        status: u16,
+        /// Response body, with the configured token and secret redacted.
+        body: String,
+    },
 }
 
 impl fmt::Display for WebhookEvent {
@@ -240,6 +298,15 @@ impl fmt::Display for WebhookEvent {
                 body,
                 ..
             } => write!(f, "{symbol}: HTTP {status}\n{body}"),
+            Self::Rejected {
+                symbol,
+                status,
+                body,
+                ..
+            } => write!(
+                f,
+                "{symbol}: rejected (HTTP {status}), not recorded\n{body}"
+            ),
         }
     }
 }
@@ -266,11 +333,31 @@ fn sibling(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
-fn utc_day() -> Result<u64> {
+fn unix_secs() -> Result<u64> {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|_| config_error("system clock is before the Unix epoch"))
-        .map(|duration| duration.as_secs() / 86_400)
+        .map(|duration| duration.as_secs())
+}
+
+fn utc_day() -> Result<u64> {
+    unix_secs().map(|secs| secs / 86_400)
+}
+
+fn sign(secret: &str, timestamp: u64, body: &[u8]) -> Result<String> {
+    use hmac::{Hmac, Mac};
+    use std::fmt::Write as _;
+
+    let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.as_bytes())
+        .map_err(|_| config_error("invalid webhook secret"))?;
+    mac.update(timestamp.to_string().as_bytes());
+    mac.update(b".");
+    mac.update(body);
+    let mut out = String::from("sha256=");
+    for byte in mac.finalize().into_bytes() {
+        write!(out, "{byte:02x}").expect("writing to a String cannot fail");
+    }
+    Ok(out)
 }
 
 fn save_history(path: &Path, history: &BTreeMap<String, u64>) -> Result<()> {
@@ -294,8 +381,29 @@ impl Webhook {
         })?;
         let url = reqwest::Url::parse(raw)
             .ok()
-            .filter(|u| matches!(u.scheme(), "http" | "https") && u.has_host())
-            .ok_or_else(|| config_error("webhook URL must be a valid HTTP or HTTPS URL"))?;
+            .filter(|u| {
+                u.has_host()
+                    && (u.scheme() == "https"
+                        || (u.scheme() == "http"
+                            && matches!(
+                                u.host_str(),
+                                Some("localhost" | "127.0.0.1" | "[::1]")
+                            )))
+            })
+            .ok_or_else(|| {
+                config_error(
+                    "webhook URL must use HTTPS (HTTP is allowed only for localhost, 127.0.0.1 and [::1])",
+                )
+            })?;
+        let valid_check = match config.success_field.as_deref() {
+            None => config.success_values.is_empty(),
+            Some(field) => !field.is_empty() && !config.success_values.is_empty(),
+        };
+        if !valid_check {
+            return Err(config_error(
+                "webhook success_field and success_values must be set together",
+            ));
+        }
         if config.timeout_secs == 0 {
             return Err(config_error(
                 "webhook timeout_secs must be a positive integer",
@@ -317,8 +425,29 @@ impl Webhook {
         })
     }
 
+    async fn post(&self, message: &str) -> Result<reqwest::Response> {
+        let payload = serde_json::to_vec(&json!({ "message": message }))?;
+        let mut request = self
+            .client
+            .post(self.url.clone())
+            .header(reqwest::header::CONTENT_TYPE, "application/json");
+        if let Some(secret) = self.config.secret.as_deref().filter(|s| !s.is_empty()) {
+            let timestamp = unix_secs()?;
+            request = request
+                .header("X-OT-Timestamp", timestamp.to_string())
+                .header("X-OT-Signature", sign(secret, timestamp, &payload)?);
+        }
+        request = request.body(payload);
+        if let Some(token) = self.config.token.as_ref().filter(|t| !t.is_empty()) {
+            request = request.bearer_auth(token);
+        }
+        Ok(request.send().await.map_err(reqwest::Error::without_url)?)
+    }
+
     /// Processes one alert per row. Successful deliveries are recorded immediately.
     /// Stops on the first failed delivery and never retries automatically.
+    /// An alert rejected by the configured response check is reported and not recorded;
+    /// processing then continues with the remaining rows.
     ///
     /// # Errors
     ///
@@ -388,24 +517,31 @@ impl Webhook {
                 report(&WebhookEvent::Preview { symbol, message });
                 continue;
             }
-            let mut request = self
-                .client
-                .post(self.url.clone())
-                .json(&json!({ "message": message }));
-            if let Some(token) = self.config.token.as_ref().filter(|t| !t.is_empty()) {
-                request = request.bearer_auth(token);
-            }
-            let response = request.send().await.map_err(reqwest::Error::without_url)?;
+            let response = self.post(&message).await?;
             let status = response.status();
             let body = match response.text().await {
                 Ok(body) => body,
                 Err(e) => format!("could not read response: {}", e.without_url()),
             };
-            let body = match self.config.token.as_ref().filter(|t| !t.is_empty()) {
-                Some(token) => body.replace(token, "[REDACTED]"),
-                None => body,
-            };
-            let unsaved = if status.is_success() {
+            let accepted = status.is_success() && self.config.accepts(&body);
+            let mut body = body;
+            for secret in [&self.config.token, &self.config.secret]
+                .into_iter()
+                .flatten()
+                .filter(|s| !s.is_empty())
+            {
+                body = body.replace(secret, "[REDACTED]");
+            }
+            if status.is_success() && !accepted {
+                report(&WebhookEvent::Rejected {
+                    symbol,
+                    message,
+                    status: status.as_u16(),
+                    body,
+                });
+                continue;
+            }
+            let unsaved = if accepted {
                 history.insert(symbol.clone(), today()?);
                 save_history(path, &history).err()
             } else {
@@ -737,6 +873,162 @@ X-Test = "ok"
             events.as_slice(),
             [WebhookEvent::Response { status: 200, .. }]
         ));
+    }
+
+    #[test]
+    fn requires_https_except_for_local_hosts() {
+        let make = |url: &str| {
+            Webhook::new(WebhookConfig {
+                url: Some(url.into()),
+                ..WebhookConfig::default()
+            })
+        };
+        for url in [
+            "https://hooks.example.com/alerts",
+            "http://localhost:8080/alerts",
+            "http://127.0.0.1:8080/alerts",
+            "http://[::1]:8080/alerts",
+        ] {
+            assert!(make(url).is_ok(), "{url}");
+        }
+        for url in [
+            "http://hooks.example.com/alerts",
+            "http://localhost.example.com/alerts",
+            "http://localhost@hooks.example.com/alerts",
+            "http://192.168.1.10/alerts",
+            "ftp://localhost/alerts",
+        ] {
+            let err = make(url).unwrap_err().to_string();
+            assert!(err.contains("must use HTTPS"), "{url}: {err}");
+        }
+    }
+
+    #[test]
+    fn signs_timestamp_and_body() {
+        assert_eq!(
+            sign("secret", 1_700_000_000, br#"{"message":"BUY BTCUSDT"}"#).unwrap(),
+            "sha256=00c664ef65ea65e3529e887bdff63478dd0bd8a8ff19ad6a9118539de620e177"
+        );
+    }
+
+    fn success_config() -> WebhookConfig {
+        let cfg = ScreenerConfig::from_toml_str(
+            r#"
+[webhook]
+secret = "file-signing-key"
+success_field = "state"
+success_values = "done"
+"#,
+        )
+        .unwrap();
+        let mut cfg = cfg.webhook;
+        cfg.apply_env_with(|name| match name {
+            "OT_SCREENER_WEBHOOK_SECRET" => Some("signing-key".into()),
+            "OT_SCREENER_WEBHOOK_SUCCESS_FIELD" => Some("status".into()),
+            "OT_SCREENER_WEBHOOK_SUCCESS_VALUES" => Some("processed, duplicate".into()),
+            _ => None,
+        })
+        .unwrap();
+        assert_eq!(cfg.success_values, ["processed", "duplicate"]);
+        assert!(cfg.accepts(r#"{"status":"processed"}"#));
+        assert!(cfg.accepts(r#"{"status":"duplicate"}"#));
+        for body in [
+            r#"{"status":"rejected"}"#,
+            r#"{"status":1}"#,
+            r#"{"other":{"status":"processed"}}"#,
+            "",
+            "not json",
+        ] {
+            assert!(!cfg.accepts(body), "{body}");
+        }
+        assert!(WebhookConfig::default().accepts("not json"));
+        assert!(!format!("{cfg:?}").contains("signing-key"));
+        cfg
+    }
+
+    #[tokio::test]
+    async fn rejected_and_redirected_deliveries_are_not_recorded() {
+        let mut cfg = success_config();
+        let dir = TempDir(
+            std::env::temp_dir().join(format!("ot-screener-webhook-check-{}", std::process::id())),
+        );
+        std::fs::create_dir_all(&dir.0).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        cfg.url = Some(format!("http://{addr}/alerts"));
+        cfg.state_file = dir.0.join("state.json");
+        let incomplete = WebhookConfig {
+            success_values: Vec::new(),
+            ..cfg.clone()
+        };
+        assert!(Webhook::new(incomplete).is_err());
+
+        let server = std::thread::spawn(move || {
+            for (status, reply) in [
+                ("200 OK", r#"{"status":"rejected","message":"signing-key"}"#),
+                ("200 OK", r#"{"status":"processed"}"#),
+                ("302 Found", ""),
+            ] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut len = 0;
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    if line == "\r\n" || line.is_empty() {
+                        break;
+                    }
+                    if let Some((k, v)) = line.split_once(':')
+                        && k.eq_ignore_ascii_case("content-length")
+                    {
+                        len = v.trim().parse().unwrap();
+                    }
+                }
+                reader.read_exact(&mut vec![0; len]).unwrap();
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nLocation: /elsewhere\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                    reply.len()
+                )
+                .unwrap();
+            }
+        });
+        let state = cfg.state_file.clone();
+        let hook = Webhook::new(cfg).unwrap();
+        let mut events = Vec::new();
+        hook.notify_on_day(
+            &[row("EXA:BTCUSDT"), row("EXA:ETHUSDT")],
+            Delivery::Send,
+            10,
+            |e| events.push(e.clone()),
+        )
+        .await
+        .unwrap();
+        assert!(matches!(
+            events.as_slice(),
+            [
+                WebhookEvent::Rejected { .. },
+                WebhookEvent::Response { status: 200, .. }
+            ]
+        ));
+        assert!(events[0].to_string().contains("rejected"));
+        assert!(!events[0].to_string().contains("signing-key"));
+        let history: BTreeMap<String, u64> =
+            serde_json::from_str(&std::fs::read_to_string(&state).unwrap()).unwrap();
+        assert_eq!(history, BTreeMap::from([("EXA:ETHUSDT".to_string(), 10)]));
+
+        let err = hook
+            .notify_on_day(&[row("EXA:SOLUSDT")], Delivery::Send, 10, |_| {})
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            OtScreenerError::HttpStatus { status: 302, .. }
+        ));
+        let history: BTreeMap<String, u64> =
+            serde_json::from_str(&std::fs::read_to_string(&state).unwrap()).unwrap();
+        assert!(!history.contains_key("EXA:SOLUSDT"));
+        server.join().unwrap();
     }
 
     fn serve_ok(count: usize) -> std::net::SocketAddr {

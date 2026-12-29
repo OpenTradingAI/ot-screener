@@ -60,6 +60,9 @@ timeout_secs = 30
 [webhook]
 # url = "https://hooks.example.com/alerts"
 # token = "your-token"
+# secret = "your-signing-secret"
+# success_field = "status"
+# success_values = "processed"
 # message = "Alert: {ticker}"
 # state_file = "./ot-screener-webhook-state.json"
 # timeout_secs = 15

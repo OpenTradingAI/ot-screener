@@ -36,8 +36,11 @@ ot-screener scan crypto --preset crypto_price \
 | `EXCHANGE` | `BINANCE` | Exchange to scan |
 | `MIN_CHANGE` | `3.0` | Match when the percentage change is strictly greater |
 | `SEND` | unset | Set to `1` to send, as an alternative to `--send` |
-| `OT_SCREENER_WEBHOOK_URL` | unset, required | HTTP endpoint receiving the POST |
+| `OT_SCREENER_WEBHOOK_URL` | unset, required | HTTPS endpoint receiving the POST (HTTP only for local testing) |
 | `OT_SCREENER_WEBHOOK_TOKEN` | unset | Optional bearer token |
+| `OT_SCREENER_WEBHOOK_SECRET` | unset | Optional HMAC-SHA256 signing secret |
+| `OT_SCREENER_WEBHOOK_SUCCESS_FIELD` | unset | Top-level JSON response field to check |
+| `OT_SCREENER_WEBHOOK_SUCCESS_VALUES` | unset | Comma-separated values that count as delivered |
 | `OT_SCREENER_WEBHOOK_MESSAGE` | `Alert: {ticker}` | Message template |
 | `OT_SCREENER_WEBHOOK_STATE_FILE` | `./ot-screener-webhook-state.json` | Dedupe state |
 | `OT_SCREENER_WEBHOOK_TIMEOUT` | `15` | Request timeout in seconds |
@@ -59,10 +62,49 @@ OT_SCREENER_WEBHOOK_MESSAGE='BUY {symbol}'
 
 Run the dry run first, then add `--send`. Nyria's response includes the order id.
 The same feature works with any webhook that accepts `{"message": ...}`.
+Nyria accepts up to 6 alerts per minute per strategy, so space out scans with many matches.
 
 ### Duplicates
 
 Each instrument is sent at most once per UTC day (reset at 00:00 UTC). Only successful (2xx)
-sends are recorded. Dry runs do not modify the state file. Failed sends are not retried
+sends that pass the optional success check are recorded. Dry runs do not modify the state file. Failed sends are not retried
 automatically; after a timeout, check the receiver before running again. Use an absolute
 `OT_SCREENER_WEBHOOK_STATE_FILE` path in cron and a separate file for each destination.
+
+### Success check
+
+By default, any 2xx response counts as delivered. To also check the response body, set both
+`OT_SCREENER_WEBHOOK_SUCCESS_FIELD` and `OT_SCREENER_WEBHOOK_SUCCESS_VALUES` to the field and
+values your receiver returns on success. Nyria returns `"status": "processed"` when the alert
+reached the strategy, and `"status": "rejected"` when it refused the alert:
+
+```dotenv
+OT_SCREENER_WEBHOOK_SUCCESS_FIELD=status
+OT_SCREENER_WEBHOOK_SUCCESS_VALUES=processed
+```
+
+A rejected alert is reported with the response body and is not recorded; the scan continues
+with the remaining alerts. Nyria also returns `"duplicate"` when it already had the alert;
+add it to the list if you want those recorded too.
+
+### Security
+
+Webhook URLs must use HTTPS. Plain HTTP is allowed only for `localhost`, `127.0.0.1` and
+`[::1]`, for local testing. Redirects are never followed: a 3xx response is a failed delivery
+and is not recorded.
+
+If `OT_SCREENER_WEBHOOK_SECRET` is set, each request carries `X-OT-Timestamp` (Unix seconds)
+and `X-OT-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<raw body>">`. Verify the raw body
+before parsing it, for example in Python:
+
+```python
+import hashlib, hmac, time
+
+def verify(secret, headers, body):
+    ts = headers["X-OT-Timestamp"]
+    expected = "sha256=" + hmac.new(secret.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+    fresh = abs(time.time() - int(ts)) <= 300
+    return fresh and hmac.compare_digest(expected, headers["X-OT-Signature"])
+```
+
+Treat missing or malformed headers as failed verification.

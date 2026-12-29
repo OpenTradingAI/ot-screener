@@ -129,8 +129,11 @@ For Docker or a VPS, pass the same file with `docker run --env-file .env`, or us
 | `OT_SCREENER_NEWS_ENDPOINT` | `news_endpoint` | News headlines endpoint |
 | `OT_SCREENER_ARTICLE_BASE_URL` | `article_base_url` | Base URL for relative article paths |
 | `OT_SCREENER_HISTORY_FILE` | `history_file` | Interactive CLI history file |
-| `OT_SCREENER_WEBHOOK_URL` | `[webhook] url` | Webhook URL (no default) |
+| `OT_SCREENER_WEBHOOK_URL` | `[webhook] url` | HTTPS webhook URL (no default; HTTP only for localhost, 127.0.0.1 and `[::1]`) |
 | `OT_SCREENER_WEBHOOK_TOKEN` | `[webhook] token` | Optional webhook bearer token |
+| `OT_SCREENER_WEBHOOK_SECRET` | `[webhook] secret` | Optional HMAC-SHA256 signing secret |
+| `OT_SCREENER_WEBHOOK_SUCCESS_FIELD` | `[webhook] success_field` | Optional top-level JSON response field to check |
+| `OT_SCREENER_WEBHOOK_SUCCESS_VALUES` | `[webhook] success_values` | Comma-separated response values that count as delivered |
 | `OT_SCREENER_WEBHOOK_MESSAGE` | `[webhook] message` | Webhook message template |
 | `OT_SCREENER_WEBHOOK_STATE_FILE` | `[webhook] state_file` | Webhook deduplication state file |
 | `OT_SCREENER_WEBHOOK_TIMEOUT` | `[webhook] timeout_secs` | Webhook timeout in seconds (default 15) |
@@ -170,7 +173,7 @@ The default message is `Alert: {ticker}`. Placeholders:
 - `{change}` and any selected column label, for example `{Price}` or `{Change %}`
 
 Each full instrument identifier is sent at most once per UTC day (reset at 00:00 UTC).
-Only successful (2xx) deliveries are recorded, in `./ot-screener-webhook-state.json` by default.
+Only successful (2xx) deliveries are recorded, in `./ot-screener-webhook-state.json` by default, following the optional [success check](../examples/README.md#success-check).
 HTTP status and response body are printed (to stderr with JSON scan output).
 Failed deliveries are not retried automatically; after a timeout, check the receiver before
 running again, because it may have processed the message. Use separate state files for
