@@ -13,7 +13,7 @@ use ot_screener::core::crypto::CryptoScreener;
 use ot_screener::field::get_preset;
 use ot_screener::filter::FilterOperator;
 use ot_screener::format_value;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn var(key: &str, default: &str) -> String {
     env::var(key).unwrap_or_else(|_| default.to_string())
@@ -43,7 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // A corrupt state file stops the program to avoid duplicate trades.
     // Values are days since the Unix epoch (UTC calendar days).
-    let mut sent: BTreeMap<String, u64> = match fs::read_to_string(&state_path) {
+    let mut history: BTreeMap<String, u64> = match fs::read_to_string(&state_path) {
         Ok(text) => serde_json::from_str(&text)?,
         Err(e) if e.kind() == ErrorKind::NotFound => BTreeMap::new(),
         Err(e) => return Err(e.into()),
@@ -62,7 +62,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .add_filter("change", FilterOperator::Above, [json!(min_change)])?
         .set_range(0, u32::try_from(symbols.len())?);
     let rows = screener.get().await?;
-    let mode = ["dry run (--send sends)", "send"][send as usize];
+    let mode = ["dry run (--send sends)", "send"][usize::from(send)];
     println!(
         "{} match(es) on {exchange} with change > {min_change}% ({mode})",
         rows.len()
@@ -73,19 +73,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .redirect(reqwest::redirect::Policy::none())
         .build()?;
     for row in rows {
-        let name = row.data.get("Name").and_then(|v| v.as_str()).unwrap_or("");
-        let change = row.data.get("Change %").and_then(|v| v.as_f64());
+        let name = row.data.get("Name").and_then(Value::as_str).unwrap_or("");
+        let change = row.data.get("Change %").and_then(Value::as_f64);
         if !symbols.contains(name) || !change.is_some_and(|c| c > min_change) {
             continue; // Never act on a row outside the requested conditions.
         }
         let today = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() / 86_400;
         let key = format!("{exchange}:{name}");
-        if sent.get(&key) == Some(&today) {
+        if history.get(&key) == Some(&today) {
             println!("{key}: skipped, already sent today (UTC)");
             continue;
         }
         let body = json!({ "message": template.replace("{symbol}", name) });
-        let value = |k: &str| row.data.get(k).map(format_value).unwrap_or_default();
+        let value = |k: &str| row.data.get(k).map_or_default(format_value);
         println!(
             "{key}: price {}, change {} -> {body}",
             value("Price"),
@@ -99,13 +99,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             request = request.bearer_auth(&token);
         }
         // No automatic retry: a timeout may happen after the receiver created an order.
-        let response = request.send().await.map_err(|e| e.without_url())?;
+        let response = request.send().await.map_err(reqwest::Error::without_url)?;
         let status = response.status();
         if status.is_success() {
-            sent.retain(|_, day| *day == today);
-            sent.insert(key.clone(), today);
+            history.retain(|_, day| *day == today);
+            history.insert(key.clone(), today);
             let tmp = format!("{state_path}.tmp");
-            fs::write(&tmp, serde_json::to_vec_pretty(&sent)?)?;
+            fs::write(&tmp, serde_json::to_vec_pretty(&history)?)?;
             fs::rename(&tmp, &state_path)?;
         }
         println!("{key}: HTTP {status}\n{}", response.text().await?);
