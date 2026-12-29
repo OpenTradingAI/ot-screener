@@ -15,8 +15,11 @@ const BIN_DIR: &str = "/usr/local/bin";
 const DEFAULT_MCP_ADDR: &str = "0.0.0.0:6790";
 
 fn main() {
-    let mcp_addr =
-        env::var("OT_SCREENER_MCP_ADDR").unwrap_or_else(|_| DEFAULT_MCP_ADDR.to_string());
+    let mcp_addr = env::var("OT_SCREENER_MCP_ADDR")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| DEFAULT_MCP_ADDR.to_string());
     let args = resolve_args(env::args().skip(1).collect());
 
     if !args.is_empty() {
@@ -91,7 +94,10 @@ fn is_long_lived(args: &[String]) -> bool {
     };
     let name = command_basename(cmd);
     match name.as_str() {
-        "ot-screener-tui" => true,
+        "ot-screener-tui" => !args[1..]
+            .iter()
+            .take_while(|a| a.as_str() != "--")
+            .any(|a| matches!(a.as_str(), "--help" | "-h" | "--version" | "-V")),
         "ot-screener" => {
             let mut rest = &args[1..];
             while let Some(a) = rest.first() {
@@ -150,6 +156,24 @@ mod tests {
         assert!(is_long_lived(&args(&[
             "/usr/local/bin/ot-screener-tui",
             "crypto"
+        ])));
+    }
+
+    #[test]
+    fn not_long_lived_tui_help_or_version() {
+        for flag in ["--help", "-h", "--version", "-V"] {
+            assert!(!is_long_lived(&args(&["ot-screener-tui", flag])));
+            assert!(!is_long_lived(&args(&[
+                "/usr/local/bin/ot-screener-tui",
+                "crypto",
+                flag
+            ])));
+        }
+        assert!(is_long_lived(&args(&[
+            "ot-screener-tui",
+            "crypto",
+            "--limit",
+            "25"
         ])));
     }
 

@@ -194,6 +194,18 @@ struct ScanArgs {
     /// ANSI colors for `--format table` cells.
     #[arg(long, value_enum, default_value_t = ColorWhen::Auto)]
     color: ColorWhen,
+    #[command(flatten)]
+    alerts: WebhookArgs,
+}
+
+#[derive(Debug, Clone, clap::Args)]
+struct WebhookArgs {
+    /// Preview a webhook alert for each matching row (dry run).
+    #[arg(long)]
+    webhook: bool,
+    /// Actually send webhook alerts; requires --webhook.
+    #[arg(long, requires = "webhook")]
+    send: bool,
 }
 
 fn apply_cli_config(cli: &Cli) -> Result<()> {
@@ -218,8 +230,16 @@ fn apply_cli_config(cli: &Cli) -> Result<()> {
     Ok(())
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
+    // Load before starting runtime threads, logging, or parsing environment-based CLI flags.
+    ot_screener::config::load_dotenv()?;
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(async_main())
+}
+
+async fn async_main() -> Result<()> {
     let cli = Cli::parse();
     ot_screener::logging::init_logging();
     apply_cli_config(&cli)?;
@@ -342,17 +362,46 @@ async fn handle_interactive_line(trimmed: &str, debug: bool) -> Result<bool> {
 async fn run_command(command: Commands, debug: bool) -> Result<()> {
     match command {
         Commands::Scan(args) => {
+            // Validate webhook settings before scanning.
+            let webhook = if args.alerts.webhook {
+                Some(ot_screener::webhook::Webhook::new(
+                    effective_config()?.webhook,
+                )?)
+            } else {
+                None
+            };
             if let Ok(cfg) = effective_config() {
                 let _ = ensure_catalog_discovered(&cfg, args.asset.asset(), None).await;
             }
             let fields = resolve_fields(args.asset, args.preset.as_deref())?;
             let rows = run_scan(&args, debug).await?;
             print_scan_rows(&rows, &fields, args.format, args.color, args.json)?;
+            if let Some(webhook) = webhook {
+                use ot_screener::webhook::Delivery;
+                let delivery = if args.alerts.send {
+                    Delivery::Send
+                } else {
+                    Delivery::Preview
+                };
+                let json_output = args.json || matches!(args.format, ScanFormat::Json);
+                webhook
+                    .notify(&rows, delivery, |event| {
+                        if json_output {
+                            eprintln!("{event}");
+                        } else {
+                            println!("{event}");
+                        }
+                    })
+                    .await?;
+            }
             if !rows.is_empty() {
                 tracing::info!(count = rows.len(), "scan done");
             }
         }
         Commands::Payload(args) => {
+            if args.alerts.webhook || args.alerts.send {
+                anyhow::bail!("--webhook and --send are only supported by the scan command");
+            }
             let payload = build_payload_only(&args, debug)?;
             println!("{}", serde_json::to_string_pretty(&payload)?);
         }
@@ -520,6 +569,34 @@ mod tests {
     fn parse_subcommand_still_required_shape() {
         let cli = Cli::try_parse_from(["ot-screener", "presets"]).unwrap();
         assert!(matches!(cli.command, Some(Commands::Presets)));
+    }
+
+    #[test]
+    fn webhook_flags_default_to_preview_and_require_webhook() {
+        let cli = Cli::try_parse_from(["ot-screener", "scan", "crypto", "--webhook"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Commands::Scan(ScanArgs {
+                alerts: WebhookArgs {
+                    webhook: true,
+                    send: false
+                },
+                ..
+            }))
+        ));
+        let cli =
+            Cli::try_parse_from(["ot-screener", "scan", "crypto", "--webhook", "--send"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Commands::Scan(ScanArgs {
+                alerts: WebhookArgs {
+                    webhook: true,
+                    send: true
+                },
+                ..
+            }))
+        ));
+        assert!(Cli::try_parse_from(["ot-screener", "scan", "crypto", "--send"]).is_err());
     }
 
     #[test]

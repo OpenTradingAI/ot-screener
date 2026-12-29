@@ -1,12 +1,13 @@
 // Copyright 2026 OT Screener contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Runtime configuration loaded from `ot-screener.toml`, environment variables, and CLI flags.
+//! Runtime configuration loaded from environment variables, .env, optional ot-screener.toml, and CLI flags.
 //!
 //! Precedence (highest to lowest):
 //! 1. Explicit programmatic / CLI flag overrides
 //! 2. Environment variables (`OT_SCREENER_ENDPOINT`, `OT_SCREENER_HEADERS`, `OT_SCREENER_FIELDS`, ...)
-//! 3. Local `ot-screener.toml` (searched in current working directory, then XDG config directory)
+//! 3. .env in the current working directory (loaded by application binaries)
+//! 4. Optional local `ot-screener.toml` (searched in current working directory, then XDG config directory)
 
 use crate::error::{OtScreenerError, Result};
 use crate::util::DEFAULT_TIMEOUT_SECS;
@@ -97,6 +98,9 @@ pub struct ScreenerConfig {
     pub article_base_url: Option<String>,
     /// Optional path for the interactive REPL history file.
     pub history_file: Option<PathBuf>,
+    /// Webhook alert settings.
+    #[cfg(feature = "webhook")]
+    pub webhook: crate::webhook::WebhookConfig,
 }
 
 impl Default for ScreenerConfig {
@@ -114,6 +118,8 @@ impl Default for ScreenerConfig {
             news_endpoint: None,
             article_base_url: None,
             history_file: None,
+            #[cfg(feature = "webhook")]
+            webhook: crate::webhook::WebhookConfig::default(),
         }
     }
 }
@@ -250,7 +256,7 @@ fn strip_inline_comment(line: &str) -> &str {
     line
 }
 
-fn unquote_toml_str(raw: &str) -> Result<String> {
+pub(crate) fn unquote_toml_str(raw: &str) -> Result<String> {
     let s = raw.trim();
     if s.len() >= 2 && s.starts_with('"') && s.ends_with('"') {
         let inner = &s[1..s.len() - 1];
@@ -484,6 +490,9 @@ impl ScreenerConfig {
 
             if section.is_empty() {
                 apply_top_level_toml_key(&mut cfg, &key, val, line_idx)?;
+            } else if section == "webhook" {
+                #[cfg(feature = "webhook")]
+                cfg.webhook.apply_toml(&key, val, line_idx)?;
             } else if section == "headers" {
                 let s = unquote_toml_str(val)?;
                 upsert_header(&mut cfg.headers, key, s);
@@ -584,6 +593,8 @@ impl ScreenerConfig {
                 self.history_file = Some(PathBuf::from(trimmed));
             }
         }
+        #[cfg(feature = "webhook")]
+        self.webhook.apply_env()?;
         Ok(())
     }
 
@@ -642,6 +653,31 @@ impl ScreenerConfig {
         };
         cfg.apply_env()?;
         Ok(cfg)
+    }
+}
+
+/// Loads `.env` from the current working directory without overriding existing environment variables.
+///
+/// A missing file is ignored. Call this at process startup, before starting other threads.
+///
+/// # Errors
+///
+/// Returns an error if an existing `.env` cannot be read or parsed. The error does not
+/// include the file contents.
+#[cfg(feature = "webhook")]
+pub fn load_dotenv() -> Result<()> {
+    let path = std::env::current_dir()?.join(".env");
+    load_dotenv_from(&path)
+}
+
+#[cfg(feature = "webhook")]
+fn load_dotenv_from(path: &Path) -> Result<()> {
+    match dotenvy::from_path(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.not_found() => Ok(()),
+        Err(_) => Err(OtScreenerError::Config(
+            "could not read or parse .env in the current working directory".to_string(),
+        )),
     }
 }
 

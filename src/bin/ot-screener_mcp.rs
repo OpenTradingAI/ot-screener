@@ -63,10 +63,21 @@ struct Cli {
     timeout: Option<u64>,
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
+    // Load before starting runtime threads, logging, or parsing environment-based CLI flags.
+    ot_screener::config::load_dotenv()?;
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(async_main())
+}
+
+async fn async_main() -> Result<()> {
     ot_screener::logging::init_logging();
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
+    if cli.listen.trim().is_empty() {
+        DEFAULT_HTTP_LISTEN.clone_into(&mut cli.listen);
+    }
 
     let mut cfg = ScreenerConfig::load()?;
     let mut parsed_headers = Vec::with_capacity(cli.headers.len());

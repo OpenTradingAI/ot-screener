@@ -47,6 +47,8 @@ cargo run --example manual_test
 cargo run --example example_crypto
 ```
 
+See [examples](../examples/README.md) for the webhook example.
+
 ## Pluggable `DataSource` trait
 
 Implement `ot_screener::DataSource` to plug in any data provider, database, or local fixture:
@@ -86,36 +88,97 @@ let rows = screener.get().await?;
 
 ## Configuring an HTTP endpoint locally
 
-No endpoint URL is hardcoded in OT Screener. If you run an HTTP scan without configuring an endpoint, OT Screener returns a configuration error explaining how to set one.
+No scanner or webhook URL is hardcoded in OT Screener. Set your scanner endpoint before running
+an HTTP scan.
 
-Configuration is loaded in the following precedence order (highest to lowest):
+### Environment variables and `.env`
 
-1. **CLI flags** (supported by `ot-screener`, `ot-screener-mcp`, and `ot-screener-tui`):
-   - `--endpoint <URL>`
-   - `--header "Name: value"` (repeatable)
-   - `--path-template "{endpoint}/{market}/scan"`
-   - `--fields <PATH>`
-   - `--data-file <PATH>`
-   - `--timeout <SECS>`
-2. **Environment variables**:
-   ```bash
-   export OT_SCREENER_ENDPOINT="https://scanner.example.com"
-   export OT_SCREENER_PATH_TEMPLATE="{endpoint}/{market}/scan"
-   export OT_SCREENER_HEADERS="Origin: https://example.com;Referer: https://example.com/"
-   export OT_SCREENER_FIELDS="/path/to/your-catalog.json"
-   export OT_SCREENER_TIMEOUT="30"
-   ```
-3. **Local `ot-screener.toml`** (searched in current working directory, then `$XDG_CONFIG_HOME/ot-screener/ot-screener.toml`, then `~/.config/ot-screener/ot-screener.toml`). `ot-screener.toml` is gitignored. See [`ot-screener.example.toml`](../ot-screener.example.toml):
-   ```toml
-   endpoint = "https://scanner.example.com"
-   path_template = "{endpoint}/{market}/scan"
-   timeout_secs = 30
-   fields_path = "./examples/sample_catalog.json"
+Copy `.env.example` to `.env` in the directory where you run the application and fill in
+the values you need. `.env` is gitignored.
 
-   [headers]
-   Origin = "https://example.com"
-   Referer = "https://example.com/"
-   ```
+```bash
+cp .env.example .env
+```
+
+The CLI, MCP server and TUI load `.env` from the current working directory at startup.
+A missing `.env` is ignored. Existing process environment variables are never overwritten.
+Empty scanner and webhook values are ignored. An empty `OT_SCREENER_MCP_ADDR` is treated
+as unset so the default bind address is kept.
+
+Precedence, highest to lowest:
+
+1. **CLI flags** (`--endpoint`, `--header`, `--fields`, `--data-file`, `--path-template`, `--timeout`)
+2. **Process environment variables**
+3. **`.env`** in the current working directory
+4. **Optional `ot-screener.toml`**
+
+For Docker or a VPS, pass the same file with `docker run --env-file .env`, or use the
+`env_file` entry in the Compose files. See [Docker](../docker/README.md#configuration).
+
+| Environment variable | Optional TOML setting | Meaning |
+| --- | --- | --- |
+| `OT_SCREENER_ENDPOINT` | `endpoint` | Scanner base URL |
+| `OT_SCREENER_PATH_TEMPLATE` | `path_template` | Scanner URL template per market |
+| `OT_SCREENER_METAINFO_PATH_TEMPLATE` | `metainfo_path_template` | Field discovery URL template |
+| `OT_SCREENER_HEADERS` | `[headers]` | Extra headers: `Name: value;Name2: value2` |
+| `OT_SCREENER_FIELDS` | `fields_path` | Explicit JSON field catalog |
+| `OT_SCREENER_DATA_FILE` | `data_file` | Local CSV/JSON data file |
+| `OT_SCREENER_TIMEOUT` | `timeout_secs` | Scanner timeout in seconds (default 30) |
+| `OT_SCREENER_CACHE_DIR` | `cache_dir` | Field catalog cache directory |
+| `OT_SCREENER_CACHE_TTL` | `cache_ttl_secs` | Field catalog cache lifetime in seconds |
+| `OT_SCREENER_NEWS_ENDPOINT` | `news_endpoint` | News headlines endpoint |
+| `OT_SCREENER_ARTICLE_BASE_URL` | `article_base_url` | Base URL for relative article paths |
+| `OT_SCREENER_HISTORY_FILE` | `history_file` | Interactive CLI history file |
+| `OT_SCREENER_WEBHOOK_URL` | `[webhook] url` | Webhook URL (no default) |
+| `OT_SCREENER_WEBHOOK_TOKEN` | `[webhook] token` | Optional webhook bearer token |
+| `OT_SCREENER_WEBHOOK_MESSAGE` | `[webhook] message` | Webhook message template |
+| `OT_SCREENER_WEBHOOK_STATE_FILE` | `[webhook] state_file` | Webhook deduplication state file |
+| `OT_SCREENER_WEBHOOK_TIMEOUT` | `[webhook] timeout_secs` | Webhook timeout in seconds (default 15) |
+
+`OT_SCREENER_DEBUG` and `OT_SCREENER_MCP_ADDR` are also listed in `.env.example`.
+
+### Optional TOML configuration
+
+As an alternative, you can copy [`ot-screener.example.toml`](../ot-screener.example.toml) to
+`ot-screener.toml` (gitignored). It is searched in the current working directory, then
+`$XDG_CONFIG_HOME/ot-screener/ot-screener.toml`, then `~/.config/ot-screener/ot-screener.toml`.
+
+```toml
+endpoint = "https://scanner.example.com"
+
+[webhook]
+url = "https://hooks.example.com/alerts"
+message = "BUY {symbol}"
+```
+
+## Webhook alerts
+
+Available with the `webhook` Cargo feature, which is enabled by `cli` and `apps`.
+```bash
+# Preview alerts (scan still runs; no webhook requests or state changes)
+ot-screener scan crypto --preset crypto_price --filter "change:greater:3" --webhook
+
+# Send one {"message": "..."} POST per matching row
+ot-screener scan crypto --preset crypto_price --filter "change:greater:3" --webhook --send
+```
+
+The default message is `Alert: {ticker}`. Placeholders:
+
+- `{symbol}`: symbol without the exchange prefix, for example `BTCUSDT`
+- `{ticker}`: full identifier returned by the scan, for example `BINANCE:BTCUSDT`
+- `{exchange}`: exchange prefix
+- `{change}` and any selected column label, for example `{Price}` or `{Change %}`
+
+Each full instrument identifier is sent at most once per UTC day (reset at 00:00 UTC).
+Only successful (2xx) deliveries are recorded, in `./ot-screener-webhook-state.json` by default.
+HTTP status and response body are printed (to stderr with JSON scan output).
+Failed deliveries are not retried automatically; after a timeout, check the receiver before
+running again, because it may have processed the message. Use separate state files for
+independent strategies or destinations.
+
+As one example, Nyria accepts this format at `https://api.nyria.io/v1/alerts`; see
+[the webhook example](../examples/README.md#scan-to-webhook). Any other webhook accepting
+`{"message": ...}` works the same way.
 
 ## Runtime field catalog schema
 

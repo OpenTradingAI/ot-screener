@@ -30,3 +30,14 @@ docs-dev
 # Local tooling
 .dockerignore
 docker/*.md
+
+# Local private configuration and generated state
+.env
+**/.env
+.env.*
+**/.env.*
+ot-screener.toml
+.cache-ot/
+.ot-screener-history
+.work/
+ot-screener-webhook-state.json*

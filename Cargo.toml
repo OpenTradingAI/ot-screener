@@ -37,6 +37,7 @@ name = "ot-screener-entrypoint"
 path = "src/bin/ot-screener_entrypoint.rs"
 
 [dependencies]
+dotenvy = { version = "0.15.7", optional = true }
 anyhow = { version = "1.0.104", optional = true }
 axum = { version = "0.8.9", default-features = false, features = [
     "http1",
@@ -75,8 +76,10 @@ tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "time"] }
 
 [features]
 default = []
+# Webhook alerts for scan results.
+webhook = ["dep:dotenvy"]
 # Process binaries: CLI (`ot-screener`), plus shared clap/anyhow/subscriber.
-cli = ["dep:clap", "dep:anyhow", "dep:tracing-subscriber", "dep:rustyline"]
+cli = ["webhook", "dep:clap", "dep:anyhow", "dep:tracing-subscriber", "dep:rustyline"]
 # MCP server binary + `ot_screener::mcp` (pulls rmcp).
 mcp = ["cli", "dep:rmcp", "dep:axum", "dep:schemars"]
 # Ratatui TUI binary + `ot_screener::tui`.
@@ -93,6 +96,11 @@ path = "examples/example_crypto.rs"
 [[example]]
 name = "manual_test"
 path = "examples/manual_test.rs"
+
+[[example]]
+name = "scan_to_webhook"
+path = "examples/scan_to_webhook.rs"
+required-features = ["webhook"]
 
 [profile.release]
 lto = true
