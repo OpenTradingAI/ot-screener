@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["missing_endpoint_error","source_from_config"],"struct":["FileSource","HttpSource","ScanRequest"],"trait":["DataSource"],"type":["ScanFuture"]};

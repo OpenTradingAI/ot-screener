@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["DiscoverySource"],"fn":["clear_discovered_markets","derive_const_name","derive_label","discover_fields_for_market","ensure_catalog_discovered","map_metainfo_type","metainfo_to_field_def"],"struct":["DiscoveryReport","MetainfoField","MetainfoResponse"]};

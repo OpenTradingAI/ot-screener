@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_TIMEOUT_SECS","DEFAULT_USER_AGENT","MIN_STREAM_INTERVAL_SECS"],"fn":["add_historical","add_historical_to_label","add_rec","add_rec_to_label","build_request_headers","format_recommendation","format_row","format_timed_field","format_value","get_columns_to_request","get_recommendation","is_status_code_ok","millify","request_headers"]};

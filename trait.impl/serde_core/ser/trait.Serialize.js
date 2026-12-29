@@ -1,0 +1,9 @@
+(function() {
+    const implementors = Object.fromEntries([["ot_screener",[["impl <a class=\"trait\" href=\"https://docs.rs/serde_core/1.0.230/serde_core/ser/trait.Serialize.html\" title=\"trait serde_core::ser::Serialize\">Serialize</a> for <a class=\"struct\" href=\"ot_screener/field/struct.FieldDef.html\" title=\"struct ot_screener::field::FieldDef\">FieldDef</a>",0],["impl <a class=\"trait\" href=\"https://docs.rs/serde_core/1.0.230/serde_core/ser/trait.Serialize.html\" title=\"trait serde_core::ser::Serialize\">Serialize</a> for <a class=\"struct\" href=\"ot_screener/field/discovery/struct.MetainfoField.html\" title=\"struct ot_screener::field::discovery::MetainfoField\">MetainfoField</a>",0],["impl <a class=\"trait\" href=\"https://docs.rs/serde_core/1.0.230/serde_core/ser/trait.Serialize.html\" title=\"trait serde_core::ser::Serialize\">Serialize</a> for <a class=\"struct\" href=\"ot_screener/field/discovery/struct.MetainfoResponse.html\" title=\"struct ot_screener::field::discovery::MetainfoResponse\">MetainfoResponse</a>",0],["impl <a class=\"trait\" href=\"https://docs.rs/serde_core/1.0.230/serde_core/ser/trait.Serialize.html\" title=\"trait serde_core::ser::Serialize\">Serialize</a> for <a class=\"struct\" href=\"ot_screener/news/struct.NewsItem.html\" title=\"struct ot_screener::news::NewsItem\">NewsItem</a>",0],["impl <a class=\"trait\" href=\"https://docs.rs/serde_core/1.0.230/serde_core/ser/trait.Serialize.html\" title=\"trait serde_core::ser::Serialize\">Serialize</a> for <a class=\"struct\" href=\"ot_screener/struct.ScreenerRow.html\" title=\"struct ot_screener::ScreenerRow\">ScreenerRow</a>",0]]]]);
+    if (window.register_implementors) {
+        window.register_implementors(implementors);
+    } else {
+        window.pending_implementors = implementors;
+    }
+})()
+//{"start":59,"fragment_lengths":[1582]}

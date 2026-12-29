@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["get_article_text","get_news_markdown","normalize_filters_value"]};

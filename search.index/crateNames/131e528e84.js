@@ -1,0 +1,1 @@
+rd_("kot_screenerAfot_screener_entrypointoot_screener_mcpoot_screener_tui")
