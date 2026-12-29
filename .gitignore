@@ -1,0 +1,23 @@
+/target/
+/target-*/
+**/*.rs.bk
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Local user configuration (never commit real endpoints/headers)
+ot-screener.toml
+
+# Generated rustdoc copy (rebuild with `make doc`)
+/docs/api-rust/**
+!/docs/api-rust/README.md
+
+.cargo
+.cache-ot/
+.ot-screener-history
+.work/
+
+# Local editor/agent config
+/.cursor/

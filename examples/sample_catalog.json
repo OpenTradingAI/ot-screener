@@ -1,0 +1,486 @@
+{
+  "defaults": {
+    "crypto": [
+      "NAME",
+      "DESCRIPTION",
+      "PRICE",
+      "CHANGE",
+      "VOLUME_24H",
+      "MARKET_CAP"
+    ],
+    "stock": [
+      "NAME",
+      "DESCRIPTION",
+      "PRICE",
+      "CHANGE",
+      "VOLUME",
+      "MARKET_CAPITALIZATION",
+      "SECTOR"
+    ],
+    "forex": [
+      "NAME",
+      "DESCRIPTION",
+      "PRICE",
+      "CHANGE"
+    ],
+    "bond": [
+      "NAME",
+      "DESCRIPTION",
+      "PRICE",
+      "COUPON",
+      "YIELD_TO_MATURITY"
+    ],
+    "futures": [
+      "NAME",
+      "DESCRIPTION",
+      "PRICE",
+      "CHANGE",
+      "VOLUME",
+      "OPEN_INTEREST"
+    ],
+    "coin": [
+      "NAME",
+      "DESCRIPTION",
+      "PRICE",
+      "CHANGE",
+      "MARKET_CAP"
+    ]
+  },
+  "presets": {
+    "crypto_price": [
+      "crypto.NAME",
+      "crypto.DESCRIPTION",
+      "crypto.PRICE",
+      "crypto.CHANGE",
+      "crypto.VOLUME_24H"
+    ],
+    "stock_overview": [
+      "stock.NAME",
+      "stock.DESCRIPTION",
+      "stock.PRICE",
+      "stock.CHANGE",
+      "stock.VOLUME",
+      "stock.MARKET_CAPITALIZATION"
+    ],
+    "stock_valuation": [
+      "stock.NAME",
+      "stock.PRICE",
+      "stock.MARKET_CAPITALIZATION",
+      "stock.SECTOR"
+    ]
+  },
+  "catalog": {
+    "crypto": {
+      "NAME": {
+        "label": "Name",
+        "field_name": "name",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "DESCRIPTION": {
+        "label": "Description",
+        "field_name": "description",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "PRICE": {
+        "label": "Price",
+        "field_name": "close",
+        "format": "currency",
+        "interval": true,
+        "historical": true
+      },
+      "CHANGE": {
+        "label": "Change %",
+        "field_name": "change",
+        "format": "percent",
+        "interval": true,
+        "historical": false
+      },
+      "VOLUME_24H": {
+        "label": "24h Volume",
+        "field_name": "24h_vol|5",
+        "format": "number_group",
+        "interval": false,
+        "historical": false
+      },
+      "MARKET_CAP": {
+        "label": "Market Cap",
+        "field_name": "market_cap_calc",
+        "format": "currency",
+        "interval": false,
+        "historical": false
+      },
+      "RELATIVE_STRENGTH_INDEX_14": {
+        "label": "RSI (14)",
+        "field_name": "RSI",
+        "format": "round",
+        "interval": true,
+        "historical": true
+      },
+      "RECOMMENDATION": {
+        "label": "Technical Rating",
+        "field_name": "Recommend.All",
+        "format": "recommendation",
+        "interval": true,
+        "historical": false
+      }
+    },
+    "stock": {
+      "NAME": {
+        "label": "Name",
+        "field_name": "name",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "DESCRIPTION": {
+        "label": "Description",
+        "field_name": "description",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "PRICE": {
+        "label": "Price",
+        "field_name": "close",
+        "format": "currency",
+        "interval": true,
+        "historical": true
+      },
+      "CHANGE": {
+        "label": "Change %",
+        "field_name": "change",
+        "format": "percent",
+        "interval": true,
+        "historical": false
+      },
+      "VOLUME": {
+        "label": "Volume",
+        "field_name": "volume",
+        "format": "number_group",
+        "interval": true,
+        "historical": true
+      },
+      "MARKET_CAPITALIZATION": {
+        "label": "Market Capitalization",
+        "field_name": "market_cap_basic",
+        "format": "currency",
+        "interval": false,
+        "historical": false
+      },
+      "SECTOR": {
+        "label": "Sector",
+        "field_name": "sector",
+        "format": "text",
+        "interval": false,
+        "historical": false
+      },
+      "INDUSTRY": {
+        "label": "Industry",
+        "field_name": "industry",
+        "format": "text",
+        "interval": false,
+        "historical": false
+      },
+      "COUNTRY": {
+        "label": "Country",
+        "field_name": "country",
+        "format": "text",
+        "interval": false,
+        "historical": false
+      },
+      "EXCHANGE": {
+        "label": "Exchange",
+        "field_name": "exchange",
+        "format": "text",
+        "interval": false,
+        "historical": false
+      },
+      "RELATIVE_STRENGTH_INDEX_14": {
+        "label": "RSI (14)",
+        "field_name": "RSI",
+        "format": "round",
+        "interval": true,
+        "historical": true
+      },
+      "RECOMMENDATION": {
+        "label": "Technical Rating",
+        "field_name": "Recommend.All",
+        "format": "recommendation",
+        "interval": true,
+        "historical": false
+      }
+    },
+    "forex": {
+      "NAME": {
+        "label": "Name",
+        "field_name": "name",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "DESCRIPTION": {
+        "label": "Description",
+        "field_name": "description",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "PRICE": {
+        "label": "Price",
+        "field_name": "close",
+        "format": "float",
+        "interval": true,
+        "historical": true
+      },
+      "CHANGE": {
+        "label": "Change %",
+        "field_name": "change",
+        "format": "percent",
+        "interval": true,
+        "historical": false
+      }
+    },
+    "bond": {
+      "NAME": {
+        "label": "Name",
+        "field_name": "name",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "DESCRIPTION": {
+        "label": "Description",
+        "field_name": "description",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "PRICE": {
+        "label": "Price",
+        "field_name": "close",
+        "format": "float",
+        "interval": true,
+        "historical": false
+      },
+      "COUPON": {
+        "label": "Coupon",
+        "field_name": "coupon",
+        "format": "percent",
+        "interval": false,
+        "historical": false
+      },
+      "YIELD_TO_MATURITY": {
+        "label": "Yield to Maturity",
+        "field_name": "yield_to_maturity",
+        "format": "percent",
+        "interval": false,
+        "historical": false
+      }
+    },
+    "futures": {
+      "NAME": {
+        "label": "Name",
+        "field_name": "name",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "DESCRIPTION": {
+        "label": "Description",
+        "field_name": "description",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "PRICE": {
+        "label": "Price",
+        "field_name": "close",
+        "format": "float",
+        "interval": true,
+        "historical": true
+      },
+      "CHANGE": {
+        "label": "Change %",
+        "field_name": "change",
+        "format": "percent",
+        "interval": true,
+        "historical": false
+      },
+      "VOLUME": {
+        "label": "Volume",
+        "field_name": "volume",
+        "format": "number_group",
+        "interval": true,
+        "historical": false
+      },
+      "OPEN_INTEREST": {
+        "label": "Open Interest",
+        "field_name": "open_interest",
+        "format": "number_group",
+        "interval": false,
+        "historical": false
+      }
+    },
+    "coin": {
+      "NAME": {
+        "label": "Name",
+        "field_name": "name",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "DESCRIPTION": {
+        "label": "Description",
+        "field_name": "description",
+        "format": null,
+        "interval": false,
+        "historical": false
+      },
+      "PRICE": {
+        "label": "Price",
+        "field_name": "close",
+        "format": "currency",
+        "interval": true,
+        "historical": false
+      },
+      "CHANGE": {
+        "label": "Change %",
+        "field_name": "change",
+        "format": "percent",
+        "interval": true,
+        "historical": false
+      },
+      "MARKET_CAP": {
+        "label": "Market Cap",
+        "field_name": "market_cap_calc",
+        "format": "currency",
+        "interval": false,
+        "historical": false
+      }
+    }
+  },
+  "markets": [
+    {
+      "const": "AMERICA",
+      "value": "america"
+    },
+    {
+      "const": "EUROPE",
+      "value": "europe"
+    },
+    {
+      "const": "ASIA",
+      "value": "asia"
+    },
+    {
+      "const": "ALL",
+      "value": "all"
+    }
+  ],
+  "types": [
+    {
+      "const": "STOCK",
+      "value": "stock"
+    },
+    {
+      "const": "FUND",
+      "value": "fund"
+    },
+    {
+      "const": "DEPOSITORY_RECEIPT",
+      "value": "dr"
+    }
+  ],
+  "symbol_types": [
+    {
+      "const": "COMMON_STOCK",
+      "value": [
+        "common"
+      ]
+    },
+    {
+      "const": "DEPOSITORY_RECEIPT",
+      "value": [
+        "foreign-issuer"
+      ]
+    },
+    {
+      "const": "ETF",
+      "value": [
+        "etf"
+      ]
+    }
+  ],
+  "index_symbols": [
+    {
+      "const": "SAMPLE_LARGE_CAP",
+      "value": "SAMPLE;LARGE",
+      "label": "Sample Large Cap Index"
+    },
+    {
+      "const": "SAMPLE_TECH",
+      "value": "SAMPLE;TECH",
+      "label": "Sample Tech Index"
+    }
+  ],
+  "sectors": [
+    {
+      "const": "TECHNOLOGY",
+      "value": "Technology"
+    },
+    {
+      "const": "FINANCE",
+      "value": "Finance"
+    },
+    {
+      "const": "HEALTHCARE",
+      "value": "Healthcare"
+    },
+    {
+      "const": "ENERGY",
+      "value": "Energy"
+    }
+  ],
+  "countries": [
+    {
+      "const": "US",
+      "value": "United States"
+    },
+    {
+      "const": "FR",
+      "value": "France"
+    },
+    {
+      "const": "DE",
+      "value": "Germany"
+    }
+  ],
+  "industries": [
+    {
+      "const": "SOFTWARE",
+      "value": "Software"
+    },
+    {
+      "const": "SEMICONDUCTORS",
+      "value": "Semiconductors"
+    },
+    {
+      "const": "BANKING",
+      "value": "Banking"
+    }
+  ],
+  "exchanges": [
+    {
+      "const": "EXA",
+      "value": "EXA"
+    },
+    {
+      "const": "EXB",
+      "value": "EXB"
+    }
+  ]
+}

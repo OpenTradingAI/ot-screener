@@ -1,0 +1,112 @@
+[package]
+name = "ot-screener"
+version = "0.1.0"
+edition = "2024"
+authors = ["OpenTrading"]
+rust-version = "1.100"
+license = "Apache-2.0"
+description = "Generic market screener engine with CLI, MCP server and TUI"
+readme = "docs/README.md"
+default-run = "ot-screener"
+keywords = ["screener", "finance", "crypto", "stocks"]
+categories = ["api-bindings", "finance"]
+repository = "https://github.com/open-trading-ai/ot-screener"
+publish = false
+
+[lib]
+name = "ot_screener"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ot-screener"
+path = "src/bin/ot-screener/main.rs"
+required-features = ["cli"]
+
+[[bin]]
+name = "ot-screener-mcp"
+path = "src/bin/ot-screener_mcp.rs"
+required-features = ["mcp"]
+
+[[bin]]
+name = "ot-screener-tui"
+path = "src/bin/ot-screener_tui.rs"
+required-features = ["tui"]
+
+[[bin]]
+name = "ot-screener-entrypoint"
+path = "src/bin/ot-screener_entrypoint.rs"
+
+[dependencies]
+anyhow = { version = "1.0.104", optional = true }
+axum = { version = "0.8.9", default-features = false, features = [
+    "http1",
+    "tokio",
+    "json",
+], optional = true }
+clap = { version = "4.6.6", features = ["derive", "env"], optional = true }
+crossterm = { version = "0.29.0", optional = true }
+ctrlc = { version = "3.5.2", optional = true }
+rustyline = { version = "19.0.0", optional = true, default-features = false, features = [
+    "with-file-history",
+] }
+ratatui = { version = "0.30.2", optional = true }
+reqwest = { version = "0.13.4", default-features = false, features = [
+    "json",
+    "rustls",
+] }
+rmcp = { version = "3.8.0", default-features = false, features = [
+    "server",
+    "macros",
+    "transport-io",
+    "transport-streamable-http-server",
+], optional = true }
+schemars = { version = "1.2.2", optional = true }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "time"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = [
+    "env-filter",
+], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "time"] }
+
+[features]
+default = []
+# Process binaries: CLI (`ot-screener`), plus shared clap/anyhow/subscriber.
+cli = ["dep:clap", "dep:anyhow", "dep:tracing-subscriber", "dep:rustyline"]
+# MCP server binary + `ot_screener::mcp` (pulls rmcp).
+mcp = ["cli", "dep:rmcp", "dep:axum", "dep:schemars"]
+# Ratatui TUI binary + `ot_screener::tui`.
+tui = ["cli", "dep:ratatui", "dep:crossterm", "dep:ctrlc"]
+# Meta: all app surfaces (Make / Docker / `cargo install --features apps`).
+apps = ["cli", "mcp", "tui"]
+# Enables `tests/e2e/live.rs` (requires user-configured OT_SCREENER_ENDPOINT).
+live = []
+
+[[example]]
+name = "example_crypto"
+path = "examples/example_crypto.rs"
+
+[[example]]
+name = "manual_test"
+path = "examples/manual_test.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+opt-level = "s"
+
+[[test]]
+name = "e2e_live"
+path = "tests/e2e/live.rs"
+required-features = ["live"]
+
+[[test]]
+name = "cli_live"
+path = "tests/e2e/cli_live.rs"
+required-features = ["live"]

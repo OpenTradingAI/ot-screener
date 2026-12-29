@@ -1,0 +1,56 @@
+# OT Screener local configuration example.
+# Copy this file to ot-screener.toml (gitignored) or
+# $XDG_CONFIG_HOME/ot-screener/ot-screener.toml and fill in your values.
+#
+# Environment variables override this file:
+#   OT_SCREENER_ENDPOINT
+#   OT_SCREENER_PATH_TEMPLATE
+#   OT_SCREENER_METAINFO_PATH_TEMPLATE
+#   OT_SCREENER_HEADERS            (e.g. "Origin: https://example.com;Referer: https://example.com/")
+#   OT_SCREENER_FIELDS             (path to an explicit JSON field catalog file; disables auto-discovery)
+#   OT_SCREENER_DATA_FILE          (path to a local CSV/JSON fixture file for FileSource)
+#   OT_SCREENER_TIMEOUT            (request timeout in seconds)
+#   OT_SCREENER_CACHE_DIR          (directory for discovered field catalog cache)
+#   OT_SCREENER_CACHE_TTL          (cache TTL in seconds; default 604800 = 7 days)
+#   OT_SCREENER_NEWS_ENDPOINT      (optional JSON news feed URL)
+#   OT_SCREENER_ARTICLE_BASE_URL   (optional base URL for relative article story paths)
+#   OT_SCREENER_HISTORY_FILE       (optional REPL history file path)
+#
+# CLI flags (--endpoint, --header, --fields, --data-file) override both.
+
+# Base URL of any compatible JSON-over-HTTP scanner endpoint.
+endpoint = "https://scanner.example.com"
+
+# URL template per market/subtype. Placeholders: {endpoint}, {market} (alias: {subtype}).
+path_template = "{endpoint}/{market}/scan"
+
+# URL template for automatic field catalog discovery (POST {}).
+metainfo_path_template = "{endpoint}/{market}/metainfo"
+
+# Directory for cached field catalogs (defaults to $XDG_CACHE_HOME/ot-screener).
+# cache_dir = "/path/to/cache"
+
+# Cache TTL in seconds (default: 604800 = 7 days).
+cache_ttl_secs = 604800
+
+# Optional news headlines JSON endpoint and article base URL.
+# news_endpoint = "https://news.example.com/v2/news"
+# article_base_url = "https://www.example.com"
+
+# Optional interactive REPL history file path.
+# history_file = "/path/to/history"
+
+# HTTP request timeout in seconds.
+timeout_secs = 30
+
+# Optional path to a runtime JSON field catalog (overrides auto-discovery).
+# fields_path = "./examples/sample_catalog.json"
+
+# Optional path to a local CSV or JSON file for offline FileSource scans.
+# data_file = "./tests/fixtures/sample_crypto.json"
+
+# Optional extra HTTP headers sent with scanner/news requests.
+[headers]
+# Origin = "https://example.com"
+# Referer = "https://example.com/"
+# User-Agent = "ot-screener/0.1.0"

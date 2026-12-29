@@ -1,0 +1,12 @@
+services:
+  ot-screener:
+    container_name: ot-screener
+    image: open-trading-ai/ot-screener:latest
+    ports:
+      - "6790:6790"
+    environment:
+      ENABLE_MCP: "1"
+      OT_SCREENER_MCP_ADDR: "0.0.0.0:6790"
+    stdin_open: true
+    tty: true
+    restart: "no"

@@ -1,0 +1,35 @@
+[
+  {
+    "symbol": "EXA:BTCUSD",
+    "name": "BTCUSD",
+    "description": "Bitcoin / US Dollar",
+    "close": 94250.5,
+    "change": 2.35,
+    "24h_vol|5": 28500000000,
+    "market_cap_calc": 1860000000000,
+    "RSI": 61.4,
+    "Recommend.All": 0.42
+  },
+  {
+    "symbol": "EXA:ETHUSD",
+    "name": "ETHUSD",
+    "description": "Ethereum / US Dollar",
+    "close": 3420.1,
+    "change": -0.85,
+    "24h_vol|5": 14200000000,
+    "market_cap_calc": 412000000000,
+    "RSI": 48.2,
+    "Recommend.All": 0.05
+  },
+  {
+    "symbol": "EXA:SOLUSD",
+    "name": "SOLUSD",
+    "description": "Solana / US Dollar",
+    "close": 192.4,
+    "change": 5.12,
+    "24h_vol|5": 4900000000,
+    "market_cap_calc": 91000000000,
+    "RSI": 68.7,
+    "Recommend.All": 0.61
+  }
+]

@@ -1,0 +1,5 @@
+symbol,name,description,close,change,volume,market_cap_basic,sector,industry,country,exchange,market,RSI,Recommend.All
+EXA:ACME,ACME,Acme Corp.,185.40,1.82,12500000,450000000000,Technology,Software,United States,EXA,america,58.3,0.35
+EXA:NOVA,NOVA,Nova Semiconductors,312.10,-1.15,8400000,720000000000,Technology,Semiconductors,United States,EXA,america,52.1,0.12
+EXB:ALPH,ALPH,Alpha Energy Group,74.25,0.45,3200000,98000000000,Energy,Oil & Gas,France,EXB,europe,44.9,-0.08
+EXA:MEDI,MEDI,MediCare Holdings,128.90,3.10,5100000,165000000000,Healthcare,Biotechnology,United States,EXA,america,66.2,0.55
