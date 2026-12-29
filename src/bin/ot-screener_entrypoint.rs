@@ -17,7 +17,7 @@ const DEFAULT_MCP_ADDR: &str = "0.0.0.0:6790";
 fn main() {
     let mcp_addr =
         env::var("OT_SCREENER_MCP_ADDR").unwrap_or_else(|_| DEFAULT_MCP_ADDR.to_string());
-    let args: Vec<String> = env::args().skip(1).collect();
+    let args = resolve_args(env::args().skip(1).collect());
 
     if !args.is_empty() {
         if is_long_lived(&args) {
@@ -44,6 +44,14 @@ fn main() {
         "--limit".to_string(),
         "25".to_string(),
     ]);
+}
+
+/// Forward leading flags (such as `--help` or `--version`) to the default CLI.
+fn resolve_args(mut args: Vec<String>) -> Vec<String> {
+    if args.first().is_some_and(|arg| arg.starts_with('-')) {
+        args.insert(0, "ot-screener".to_string());
+    }
+    args
 }
 
 fn mcp_enabled() -> bool {
@@ -89,7 +97,7 @@ fn is_long_lived(args: &[String]) -> bool {
             while let Some(a) = rest.first() {
                 match a.as_str() {
                     "--debug" => rest = &rest[1..],
-                    "--help" | "-h" => return false,
+                    "--help" | "-h" | "--version" | "-V" => return false,
                     s if s.starts_with('-') => rest = &rest[1..],
                     _ => break,
                 }
@@ -130,7 +138,7 @@ fn exec_command(args: &[String]) -> ! {
 
 #[cfg(test)]
 mod tests {
-    use super::{command_basename, is_long_lived};
+    use super::{command_basename, is_long_lived, resolve_args};
 
     fn args(parts: &[&str]) -> Vec<String> {
         parts.iter().map(|s| (*s).to_string()).collect()
@@ -169,6 +177,55 @@ mod tests {
     fn not_long_lived_other() {
         assert!(!is_long_lived(&args(&["ot-screener-mcp", "--http"])));
         assert!(!is_long_lived(&args(&["true"])));
+    }
+
+    #[test]
+    fn forwards_leading_flags_to_cli() {
+        for flag in [
+            "--help",
+            "-h",
+            "--version",
+            "-V",
+            "--debug",
+            "--unknown",
+            "--",
+        ] {
+            assert_eq!(resolve_args(args(&[flag])), args(&["ot-screener", flag]));
+        }
+        assert_eq!(
+            resolve_args(args(&["--debug", "payload", "crypto"])),
+            args(&["ot-screener", "--debug", "payload", "crypto"])
+        );
+    }
+
+    #[test]
+    fn preserves_explicit_commands_and_no_args() {
+        for input in [
+            vec![],
+            vec!["ot-screener"],
+            vec!["ot-screener", "--help"],
+            vec!["ot-screener", "payload", "crypto"],
+            vec!["ot-screener-mcp", "--http"],
+            vec!["ot-screener-tui"],
+            vec!["/usr/local/bin/ot-screener", "--version"],
+            vec!["unknown"],
+            vec![""],
+        ] {
+            assert_eq!(resolve_args(args(&input)), args(&input));
+        }
+    }
+
+    #[test]
+    fn forwarded_flags_keep_cli_lifetimes() {
+        for flag in ["--help", "-h", "--version", "-V"] {
+            assert!(!is_long_lived(&resolve_args(args(&[flag]))));
+            assert!(!is_long_lived(&args(&["ot-screener", flag])));
+        }
+        assert!(is_long_lived(&resolve_args(args(&["--debug"]))));
+        assert!(!is_long_lived(&resolve_args(args(&[
+            "--debug", "payload", "crypto"
+        ]))));
+        assert!(is_long_lived(&resolve_args(vec![])));
     }
 
     #[test]
