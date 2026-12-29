@@ -9,7 +9,7 @@ OT_SCREENER_LIVE ?= 1
 
 # Single Docker Hub namespace/image variable (easy to override).
 HUB_IMAGE ?= interchouette/ot-screener
-# Single GHCR image variable.
+# Org GHCR image; CI can override this to push the personal GHCR mirror.
 GHCR_IMAGE ?= ghcr.io/open-trading-ai/ot-screener
 TAG ?= latest
 APP_VERSION ?= $(shell awk '/^version = /{gsub(/"/, "", $$3); print $$3; exit}' Cargo.toml)

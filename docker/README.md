@@ -16,15 +16,15 @@ Size-optimized multi-stage build → `gcr.io/distroless/cc-debian13:nonroot` (De
 
 | Registry | Image | Packages page |
 | --- | --- | --- |
-| Docker Hub | `ghcr.io/open-trading-ai/ot-screener` | [hub.docker.com/r/ghcr.io/open-trading-ai/ot-screener](https://hub.docker.com/r/ghcr.io/open-trading-ai/ot-screener) |
-| GHCR | `ghcr.io/ghcr.io/open-trading-ai/ot-screener` | [open-trading-ai packages](https://github.com/orgs/open-trading-ai/packages) |
+| Docker Hub | `interchouette/ot-screener` | [hub.docker.com/r/interchouette/ot-screener](https://hub.docker.com/r/interchouette/ot-screener) |
+| GHCR | `ghcr.io/open-trading-ai/ot-screener` | [open-trading-ai packages](https://github.com/orgs/open-trading-ai/packages) |
 
-Public pulls: Docker Hub `ghcr.io/open-trading-ai/ot-screener`, plus GHCR `ghcr.io/ghcr.io/open-trading-ai/ot-screener`.
+GitHub Actions publishes to Docker Hub `interchouette/ot-screener`, GHCR `ghcr.io/open-trading-ai/ot-screener`, and an optional personal GHCR mirror for each registry whose credentials are configured.
 
 
 ```bash
 docker pull ghcr.io/open-trading-ai/ot-screener:dev
-docker pull ghcr.io/ghcr.io/open-trading-ai/ot-screener:dev
+docker pull interchouette/ot-screener:dev
 ```
 
 ## Run modes
@@ -83,7 +83,7 @@ To cut a release:
 1. `make version-show` (or bump with `make version-bump-patch` etc.)
 2. Merge version / changelog to `dev` if needed
 3. Create a GitHub Release with tag **`v$(APP_VERSION)`** (must equal `Cargo.toml`)
-4. Workflow pushes Hub + GHCR tags and attaches Linux binaries
+4. Workflow pushes tags to all configured registries and attaches Linux binaries
 
 ## Local build / push `:dev`
 
@@ -108,9 +108,9 @@ make version-show
 
 | Secret | Use |
 | --- | --- |
-| `DOCKER_USERNAME` / `DOCKER_PASSWORD` | Docker Hub (`open-trading-ai/...`) |
-| `GHCR_USERNAME` / `GHCR_PAT` | Extra personal GHCR mirror (optional for docs) |
-| `GHCR_USERNAME_ITC` / `GHCR_PAT_ITC` | `ghcr.io/open-trading-ai/...` |
+| `DOCKER_USERNAME` / `DOCKER_PASSWORD` | Docker Hub (`interchouette/ot-screener`) |
+| `GHCR_USERNAME` / `GHCR_PAT` | Personal GHCR mirror (`ghcr.io/<lowercased GHCR_USERNAME>/ot-screener`) |
+| `GHCR_USERNAME_OT` / `GHCR_PAT_OT` | `ghcr.io/open-trading-ai/ot-screener` |
 
 ## Notes
 

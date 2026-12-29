@@ -8,12 +8,18 @@ env:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   build-push-dev:
     name: Build and Push Docker Image :dev
     runs-on: ubuntu-latest
+    env:
+      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+      DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+      GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+      GHCR_PAT: ${{ secrets.GHCR_PAT }}
+      GHCR_USERNAME_OT: ${{ secrets.GHCR_USERNAME_OT }}
+      GHCR_PAT_OT: ${{ secrets.GHCR_PAT_OT }}
 
     steps:
       - name: Checkout code
@@ -28,21 +34,43 @@ jobs:
       - name: Build Docker image :dev
         run: make docker-build-dev
 
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Push :dev to Docker Hub
-        run: make docker-push-dev-hub
-
-      - name: Log in to GHCR
+      # Personal GHCR before org GHCR (avoids cross-namespace blob mount errors).
+      - name: Log in to personal GHCR
+        if: env.GHCR_USERNAME != '' && env.GHCR_PAT != ''
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
-          username: ${{ secrets.GHCR_USERNAME }}
-          password: ${{ secrets.GHCR_PAT }}
+          username: ${{ env.GHCR_USERNAME }}
+          password: ${{ env.GHCR_PAT }}
 
-      - name: Push :dev to GHCR
+      - name: Push :dev to personal GHCR
+        if: env.GHCR_USERNAME != '' && env.GHCR_PAT != ''
+        shell: bash
+        run: |
+          owner="$(printf '%s' "$GHCR_USERNAME" | tr '[:upper:]' '[:lower:]')"
+          image="ghcr.io/${owner}/ot-screener:dev"
+          docker tag ot-screener:dev "$image"
+          docker push "$image"
+
+      - name: Log in to GHCR (open-trading-ai)
+        if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != ''
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ env.GHCR_USERNAME_OT }}
+          password: ${{ env.GHCR_PAT_OT }}
+
+      - name: Push :dev to GHCR (open-trading-ai)
+        if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != ''
         run: make docker-push-dev-ghcr
+
+      - name: Log in to Docker Hub
+        if: env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != ''
+        uses: docker/login-action@v4
+        with:
+          username: ${{ env.DOCKER_USERNAME }}
+          password: ${{ env.DOCKER_PASSWORD }}
+
+      - name: Push :dev to Docker Hub
+        if: env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != ''
+        run: make docker-push-dev-hub
