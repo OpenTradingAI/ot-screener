@@ -104,6 +104,8 @@ jobs:
 
       # Personal GHCR before org GHCR (avoids cross-namespace blob mount errors).
       - name: Log in to personal GHCR
+        id: login-personal
+        continue-on-error: true
         if: env.GHCR_USERNAME != '' && env.GHCR_PAT != ''
         uses: docker/login-action@v4
         with:
@@ -112,13 +114,17 @@ jobs:
           password: ${{ env.GHCR_PAT }}
 
       - name: Push :version and :latest to personal GHCR
-        if: env.GHCR_USERNAME != '' && env.GHCR_PAT != ''
+        id: push-personal
+        continue-on-error: true
+        if: env.GHCR_USERNAME != '' && env.GHCR_PAT != '' && steps.login-personal.outcome == 'success'
         shell: bash
         run: |
           owner="$(printf '%s' "$GHCR_USERNAME" | tr '[:upper:]' '[:lower:]')"
           make docker-push-release-ghcr GHCR_IMAGE="ghcr.io/${owner}/ot-screener" APP_VERSION=${{ needs.validate.outputs.version }}
 
       - name: Log in to GHCR (open-trading-ai)
+        id: login-org
+        continue-on-error: true
         if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != ''
         uses: docker/login-action@v4
         with:
@@ -127,10 +133,14 @@ jobs:
           password: ${{ env.GHCR_PAT_OT }}
 
       - name: Push :version and :latest to GHCR (open-trading-ai)
-        if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != ''
+        id: push-org
+        continue-on-error: true
+        if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != '' && steps.login-org.outcome == 'success'
         run: make docker-push-release-ghcr APP_VERSION=${{ needs.validate.outputs.version }}
 
       - name: Log in to Docker Hub
+        id: login-hub
+        continue-on-error: true
         if: env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != ''
         uses: docker/login-action@v4
         with:
@@ -138,20 +148,46 @@ jobs:
           password: ${{ env.DOCKER_PASSWORD }}
 
       - name: Push :version and :latest to Docker Hub
-        if: env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != ''
+        id: push-hub
+        continue-on-error: true
+        if: env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != '' && steps.login-hub.outcome == 'success'
         run: make docker-push-release-hub APP_VERSION=${{ needs.validate.outputs.version }}
       - name: Record published registries
         id: destinations
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
-          check() {
-            if [ -n "$1" ] && [ -n "$2" ]; then echo "$3=true"; else echo "$3=false"; fi
+          report() {
+            if [ "$1" = success ]; then echo "$2=true"; else echo "$2=false"; fi
           }
           {
-            check "$DOCKER_USERNAME" "$DOCKER_PASSWORD" docker_hub
-            check "$GHCR_USERNAME_OT" "$GHCR_PAT_OT" ghcr_ot
-            check "$GHCR_USERNAME" "$GHCR_PAT" ghcr_personal
+            report "${{ steps.push-personal.outcome }}" ghcr_personal
+            report "${{ steps.push-org.outcome }}" ghcr_ot
+            report "${{ steps.push-hub.outcome }}" docker_hub
           } >> "$GITHUB_OUTPUT"
+
+      - name: Fail if any registry publication failed
+        if: ${{ !cancelled() }}
+        env:
+          PERSONAL_LOGIN: ${{ steps.login-personal.outcome }}
+          PERSONAL_PUSH: ${{ steps.push-personal.outcome }}
+          ORG_LOGIN: ${{ steps.login-org.outcome }}
+          ORG_PUSH: ${{ steps.push-org.outcome }}
+          HUB_LOGIN: ${{ steps.login-hub.outcome }}
+          HUB_PUSH: ${{ steps.push-hub.outcome }}
+        shell: bash
+        run: |
+          failed=0
+          report() {
+            if [ "$2" = failure ] || [ "$3" = failure ]; then
+              echo "::error::$1 publication failed"
+              failed=1
+            fi
+          }
+          report "personal GHCR" "$PERSONAL_LOGIN" "$PERSONAL_PUSH"
+          report "organization GHCR" "$ORG_LOGIN" "$ORG_PUSH"
+          report "Docker Hub" "$HUB_LOGIN" "$HUB_PUSH"
+          exit "$failed"
 
   summary:
     name: Summary
