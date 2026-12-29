@@ -166,8 +166,6 @@ Prebuilt multi-binary images (`ot-screener`, `ot-screener-mcp`, `ot-screener-tui
 
 - GHCR: `ghcr.io/open-trading-ai/ot-screener`
 - Docker Hub: `interchouette/ot-screener`
-- OpenTradingAI account GHCR mirror: `ghcr.io/<lowercased GHCR_USERNAME_OT>/ot-screener` (optional)
-- Personal GHCR mirror: `ghcr.io/<lowercased GHCR_USERNAME>/ot-screener` (optional)
 
 See [`docker/README.md`](../docker/README.md) for compose and runtime environment variables.
 

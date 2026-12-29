@@ -128,7 +128,7 @@ cargo doc --no-deps --open
 
 ## Docker (Hub + GHCR)
 
-CI publishes to Docker Hub `interchouette/ot-screener`, `ghcr.io/open-trading-ai/ot-screener` (using the built-in `GITHUB_TOKEN`), and optional OpenTradingAI and personal GHCR mirrors.
+CI publishes to Docker Hub `interchouette/ot-screener` and `ghcr.io/open-trading-ai/ot-screener` (using the built-in `GITHUB_TOKEN`).
 
 ```bash
 make docker-build-dev && make docker-push-dev   # :dev on demand
