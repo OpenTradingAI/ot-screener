@@ -13,6 +13,10 @@ All notable changes to OT Screener are documented in this file.
 ### Fixed
 
 - Docker entrypoint no longer starts the MCP sidecar for TUI help or version flags.
+- Empty `OT_SCREENER_MCP_ADDR` no longer overrides the default MCP bind address.
+- Webhook debug output redacts the destination URL.
+- Daily webhook deduplication uses the UTC day of each delivery.
+- `scan_to_webhook` loads `.env` before reading example settings.
 
 ## [0.1.0] - 2026-12-29
 

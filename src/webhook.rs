@@ -245,17 +245,39 @@ impl fmt::Display for WebhookEvent {
 }
 
 /// Sends or previews webhook alerts.
-#[derive(Debug)]
 pub struct Webhook {
     config: WebhookConfig,
     url: reqwest::Url,
     client: reqwest::Client,
 }
 
+impl fmt::Debug for Webhook {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Webhook")
+            .field("config", &self.config)
+            .field("url", &"[REDACTED]")
+            .finish_non_exhaustive()
+    }
+}
+
 fn sibling(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(suffix);
     PathBuf::from(name)
+}
+
+fn utc_day() -> Result<u64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| config_error("system clock is before the Unix epoch"))
+        .map(|duration| duration.as_secs() / 86_400)
+}
+
+fn save_history(path: &Path, history: &BTreeMap<String, u64>) -> Result<()> {
+    let tmp = sibling(path, ".tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(history)?)?;
+    std::fs::rename(&tmp, path)?;
+    Ok(())
 }
 
 impl Webhook {
@@ -301,26 +323,23 @@ impl Webhook {
     /// # Errors
     ///
     /// Returns an error on invalid templates, unreadable or corrupt state, request
-    /// failures, or non-success HTTP responses.
+    /// failures, non-success HTTP responses, or a state write that fails after a
+    /// successful delivery.
     pub async fn notify(
         &self,
         rows: &[ScreenerRow],
         delivery: Delivery,
         report: impl FnMut(&WebhookEvent),
     ) -> Result<()> {
-        let today = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|_| config_error("system clock is before the Unix epoch"))?
-            .as_secs()
-            / 86_400;
-        self.notify_on_day(rows, delivery, today, report).await
+        self.notify_with_clock(rows, delivery, utc_day, report)
+            .await
     }
 
-    async fn notify_on_day(
+    async fn notify_with_clock(
         &self,
         rows: &[ScreenerRow],
         delivery: Delivery,
-        today: u64,
+        mut today: impl FnMut() -> Result<u64>,
         mut report: impl FnMut(&WebhookEvent),
     ) -> Result<()> {
         let path = &self.config.state_file;
@@ -356,15 +375,16 @@ impl Webhook {
             .map(|row| self.config.render(row).map(|message| (row, message)))
             .collect::<Result<Vec<_>>>()?;
 
-        history.retain(|_, day| *day == today);
         for (row, message) in rendered {
+            let day = today()?;
+            history.retain(|_, recorded| *recorded == day);
             let symbol = row.symbol.clone();
-            if history.get(&symbol) == Some(&today) {
+            if history.get(&symbol) == Some(&day) {
                 report(&WebhookEvent::Skipped { symbol });
                 continue;
             }
             if delivery == Delivery::Preview {
-                history.insert(symbol.clone(), today);
+                history.insert(symbol.clone(), day);
                 report(&WebhookEvent::Preview { symbol, message });
                 continue;
             }
@@ -377,12 +397,6 @@ impl Webhook {
             }
             let response = request.send().await.map_err(reqwest::Error::without_url)?;
             let status = response.status();
-            if status.is_success() {
-                history.insert(symbol.clone(), today);
-                let tmp = sibling(path, ".tmp");
-                std::fs::write(&tmp, serde_json::to_vec_pretty(&history)?)?;
-                std::fs::rename(&tmp, path)?;
-            }
             let body = match response.text().await {
                 Ok(body) => body,
                 Err(e) => format!("could not read response: {}", e.without_url()),
@@ -391,8 +405,14 @@ impl Webhook {
                 Some(token) => body.replace(token, "[REDACTED]"),
                 None => body,
             };
+            let unsaved = if status.is_success() {
+                history.insert(symbol.clone(), today()?);
+                save_history(path, &history).err()
+            } else {
+                None
+            };
             report(&WebhookEvent::Response {
-                symbol,
+                symbol: symbol.clone(),
                 message,
                 status: status.as_u16(),
                 body,
@@ -403,8 +423,25 @@ impl Webhook {
                     body: "webhook delivery failed; not recorded".to_string(),
                 });
             }
+            if let Some(err) = unsaved {
+                return Err(config_error(format!(
+                    "{symbol} was delivered but not recorded: {err}"
+                )));
+            }
         }
         Ok(())
+    }
+
+    #[cfg(test)]
+    async fn notify_on_day(
+        &self,
+        rows: &[ScreenerRow],
+        delivery: Delivery,
+        today: u64,
+        report: impl FnMut(&WebhookEvent),
+    ) -> Result<()> {
+        self.notify_with_clock(rows, delivery, || Ok(today), report)
+            .await
     }
 }
 
@@ -511,6 +548,17 @@ X-Test = "ok"
                 .to_string()
                 .contains("private-secret")
         );
+        let hook = Webhook::new(WebhookConfig {
+            url: Some("http://127.0.0.1/alerts?token=debug-secret".into()),
+            token: Some("header-secret".into()),
+            ..WebhookConfig::default()
+        })
+        .unwrap();
+        let debug = format!("{hook:?}");
+        assert!(debug.contains("[REDACTED]"));
+        assert!(!debug.contains("debug-secret"));
+        assert!(!debug.contains("header-secret"));
+        assert!(!debug.contains("127.0.0.1"));
     }
 
     struct TempDir(PathBuf);
@@ -625,5 +673,107 @@ X-Test = "ok"
 
         std::fs::write(&state, "broken").unwrap();
         assert!(run(&rows, Delivery::Send, 11).await.0.is_err());
+    }
+
+    #[tokio::test]
+    async fn records_the_utc_day_of_each_delivery() {
+        let dir = TempDir(
+            std::env::temp_dir().join(format!("ot-screener-webhook-day-{}", std::process::id())),
+        );
+        std::fs::create_dir_all(&dir.0).unwrap();
+        let state = dir.0.join("state.json");
+        let addr = serve_ok(2);
+        let hook = Webhook::new(WebhookConfig {
+            url: Some(format!("http://{addr}/alerts")),
+            state_file: state.clone(),
+            ..WebhookConfig::default()
+        })
+        .unwrap();
+        let step = std::cell::Cell::new(0_u32);
+        let rows = [row("EXA:BTCUSDT"), row("EXB:BTCUSDT")];
+        hook.notify_with_clock(
+            &rows,
+            Delivery::Send,
+            || {
+                let n = step.get();
+                step.set(n + 1);
+                Ok(if n < 2 { 10 } else { 11 })
+            },
+            |_| {},
+        )
+        .await
+        .unwrap();
+        let history: BTreeMap<String, u64> =
+            serde_json::from_str(&std::fs::read_to_string(&state).unwrap()).unwrap();
+        assert_eq!(history.get("EXA:BTCUSDT"), None);
+        assert_eq!(history.get("EXB:BTCUSDT"), Some(&11));
+    }
+
+    #[tokio::test]
+    async fn reports_delivery_before_a_failed_state_write() {
+        let dir = TempDir(
+            std::env::temp_dir().join(format!("ot-screener-webhook-state-{}", std::process::id())),
+        );
+        std::fs::create_dir_all(&dir.0).unwrap();
+        let state = dir.0.join("state.json");
+        std::fs::create_dir_all(sibling(&state, ".tmp")).unwrap();
+        let addr = serve_ok(1);
+        let hook = Webhook::new(WebhookConfig {
+            url: Some(format!("http://{addr}/alerts")),
+            state_file: state,
+            ..WebhookConfig::default()
+        })
+        .unwrap();
+        let mut events = Vec::new();
+        let err = hook
+            .notify_on_day(&[row("EXA:BTCUSDT")], Delivery::Send, 10, |event| {
+                events.push(event.clone());
+            })
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("delivered but not recorded"));
+        assert!(matches!(
+            events.as_slice(),
+            [WebhookEvent::Response { status: 200, .. }]
+        ));
+    }
+
+    fn serve_ok(count: usize) -> std::net::SocketAddr {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for _ in 0..count {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut headers = String::new();
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    if line == "\r\n" || line.is_empty() {
+                        break;
+                    }
+                    headers.push_str(&line);
+                }
+                let len: usize = headers
+                    .lines()
+                    .find_map(|l| {
+                        let (k, v) = l.split_once(':')?;
+                        k.eq_ignore_ascii_case("content-length")
+                            .then(|| v.trim().parse().unwrap())
+                    })
+                    .unwrap();
+                let mut body = vec![0; len];
+                reader.read_exact(&mut body).unwrap();
+                let reply = "ok";
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                    reply.len()
+                )
+                .unwrap();
+            }
+        });
+        addr
     }
 }

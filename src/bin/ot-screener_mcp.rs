@@ -74,7 +74,10 @@ fn main() -> Result<()> {
 
 async fn async_main() -> Result<()> {
     ot_screener::logging::init_logging();
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
+    if cli.listen.trim().is_empty() {
+        DEFAULT_HTTP_LISTEN.clone_into(&mut cli.listen);
+    }
 
     let mut cfg = ScreenerConfig::load()?;
     let mut parsed_headers = Vec::with_capacity(cli.headers.len());

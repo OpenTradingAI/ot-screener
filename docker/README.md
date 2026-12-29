@@ -66,7 +66,7 @@ AI clients that support Streamable HTTP can use `http://localhost:6790/mcp` when
 ## Configuration
 
 Both Compose files load the repository root `.env` through `env_file` if that file exists
-(requires Docker Compose 2.20 or later). Explicit `environment` values override values from that file.
+(requires Docker Compose 2.24.0 or later). Explicit `environment` values override values from that file.
 
 ```bash
 cp .env.example .env

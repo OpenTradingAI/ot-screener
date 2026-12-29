@@ -42,10 +42,12 @@ cargo run --features cli --bin ot-screener -- \
   --data-file tests/fixtures/sample_stocks.csv \
   scan stock --filter "close:greater:100" --sort-by close
 
-# Runnable Rust examples (both run offline by default; see [examples](../examples/README.md) for webhooks)
+# Runnable Rust examples (both run offline by default)
 cargo run --example manual_test
 cargo run --example example_crypto
 ```
+
+See [examples](../examples/README.md) for the webhook example.
 
 ## Pluggable `DataSource` trait
 
@@ -100,7 +102,8 @@ cp .env.example .env
 
 The CLI, MCP server and TUI load `.env` from the current working directory at startup.
 A missing `.env` is ignored. Existing process environment variables are never overwritten.
-Empty values are ignored.
+Empty scanner and webhook values are ignored. An empty `OT_SCREENER_MCP_ADDR` is treated
+as unset so the default bind address is kept.
 
 Precedence, highest to lowest:
 
@@ -152,7 +155,7 @@ message = "BUY {symbol}"
 
 Available with the `webhook` Cargo feature, which is enabled by `cli` and `apps`.
 ```bash
-# Preview alerts (no requests, no state changes)
+# Preview alerts (scan still runs; no webhook requests or state changes)
 ot-screener scan crypto --preset crypto_price --filter "change:greater:3" --webhook
 
 # Send one {"message": "..."} POST per matching row

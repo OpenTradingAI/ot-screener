@@ -18,12 +18,20 @@ fn var(key: &str, default: &str) -> String {
     env::var(key).unwrap_or_else(|_| default.to_string())
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.iter().any(|arg| arg != "--send") {
         return Err("usage: scan_to_webhook [--send] (see examples/README.md)".into());
     }
+    // Load before starting runtime threads or reading example settings.
+    ot_screener::config::load_dotenv()?;
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(async_main(&args))
+}
+
+async fn async_main(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let send = !args.is_empty() || env::var("SEND").is_ok_and(|v| v == "1");
     let exchange = var("EXCHANGE", "BINANCE").trim().to_ascii_uppercase();
     let min_change: f64 = var("MIN_CHANGE", "3.0").parse()?;
@@ -36,7 +44,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("SYMBOLS and EXCHANGE must not be empty; MIN_CHANGE must be finite".into());
     }
 
-    ot_screener::config::load_dotenv()?;
     let webhook = Webhook::new(ScreenerConfig::load()?.webhook)?;
     let mut crypto = CryptoScreener::new();
     let screener = crypto.inner_mut();

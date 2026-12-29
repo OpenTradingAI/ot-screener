@@ -15,8 +15,11 @@ const BIN_DIR: &str = "/usr/local/bin";
 const DEFAULT_MCP_ADDR: &str = "0.0.0.0:6790";
 
 fn main() {
-    let mcp_addr =
-        env::var("OT_SCREENER_MCP_ADDR").unwrap_or_else(|_| DEFAULT_MCP_ADDR.to_string());
+    let mcp_addr = env::var("OT_SCREENER_MCP_ADDR")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| DEFAULT_MCP_ADDR.to_string());
     let args = resolve_args(env::args().skip(1).collect());
 
     if !args.is_empty() {
