@@ -46,9 +46,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: write
     outputs:
       docker_hub: ${{ steps.destinations.outputs.docker_hub }}
       ghcr_ot: ${{ steps.destinations.outputs.ghcr_ot }}
+      ghcr_ot_account: ${{ steps.destinations.outputs.ghcr_ot_account }}
       ghcr_personal: ${{ steps.destinations.outputs.ghcr_personal }}
     env:
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
@@ -102,7 +104,7 @@ jobs:
           EOF
           make docker-build TAG=latest APP_VERSION=${{ needs.validate.outputs.version }} APP_REVISION="$revision" OCI_LABEL_FILE="$RUNNER_TEMP/oci-labels"
 
-      # Personal GHCR before org GHCR (avoids cross-namespace blob mount errors).
+      # Non-org GHCR before product org (avoids Mounted-from + denied).
       - name: Log in to personal GHCR
         id: login-personal
         continue-on-error: true
@@ -122,8 +124,8 @@ jobs:
           owner="$(printf '%s' "$GHCR_USERNAME" | tr '[:upper:]' '[:lower:]')"
           make docker-push-release-ghcr GHCR_IMAGE="ghcr.io/${owner}/ot-screener" APP_VERSION=${{ needs.validate.outputs.version }}
 
-      - name: Log in to GHCR (open-trading-ai)
-        id: login-org
+      - name: Log in to GHCR (OpenTradingAI)
+        id: login-account
         continue-on-error: true
         if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != ''
         uses: docker/login-action@v4
@@ -132,11 +134,14 @@ jobs:
           username: ${{ env.GHCR_USERNAME_OT }}
           password: ${{ env.GHCR_PAT_OT }}
 
-      - name: Push :version and :latest to GHCR (open-trading-ai)
-        id: push-org
+      - name: Push :version and :latest to GHCR (OpenTradingAI)
+        id: push-account
         continue-on-error: true
-        if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != '' && steps.login-org.outcome == 'success'
-        run: make docker-push-release-ghcr APP_VERSION=${{ needs.validate.outputs.version }}
+        if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != '' && steps.login-account.outcome == 'success'
+        shell: bash
+        run: |
+          owner="$(printf '%s' "$GHCR_USERNAME_OT" | tr '[:upper:]' '[:lower:]')"
+          make docker-push-release-ghcr GHCR_IMAGE="ghcr.io/${owner}/ot-screener" APP_VERSION=${{ needs.validate.outputs.version }}
 
       - name: Log in to Docker Hub
         id: login-hub
@@ -152,6 +157,23 @@ jobs:
         continue-on-error: true
         if: env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != '' && steps.login-hub.outcome == 'success'
         run: make docker-push-release-hub APP_VERSION=${{ needs.validate.outputs.version }}
+
+      - name: Log in to GHCR (product org)
+        id: login-org
+        continue-on-error: true
+        if: github.repository == 'open-trading-ai/ot-screener'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push :version and :latest to GHCR (open-trading-ai)
+        id: push-org
+        continue-on-error: true
+        if: github.repository == 'open-trading-ai/ot-screener' && steps.login-org.outcome == 'success'
+        run: make docker-push-release-ghcr APP_VERSION=${{ needs.validate.outputs.version }}
+
       - name: Record published registries
         id: destinations
         if: ${{ !cancelled() }}
@@ -163,6 +185,7 @@ jobs:
           {
             report "${{ steps.push-personal.outcome }}" ghcr_personal
             report "${{ steps.push-org.outcome }}" ghcr_ot
+            report "${{ steps.push-account.outcome }}" ghcr_ot_account
             report "${{ steps.push-hub.outcome }}" docker_hub
           } >> "$GITHUB_OUTPUT"
 
@@ -171,6 +194,8 @@ jobs:
         env:
           PERSONAL_LOGIN: ${{ steps.login-personal.outcome }}
           PERSONAL_PUSH: ${{ steps.push-personal.outcome }}
+          ACCOUNT_LOGIN: ${{ steps.login-account.outcome }}
+          ACCOUNT_PUSH: ${{ steps.push-account.outcome }}
           ORG_LOGIN: ${{ steps.login-org.outcome }}
           ORG_PUSH: ${{ steps.push-org.outcome }}
           HUB_LOGIN: ${{ steps.login-hub.outcome }}
@@ -185,6 +210,7 @@ jobs:
             fi
           }
           report "personal GHCR" "$PERSONAL_LOGIN" "$PERSONAL_PUSH"
+          report "OpenTradingAI GHCR" "$ACCOUNT_LOGIN" "$ACCOUNT_PUSH"
           report "organization GHCR" "$ORG_LOGIN" "$ORG_PUSH"
           report "Docker Hub" "$HUB_LOGIN" "$HUB_PUSH"
           exit "$failed"
@@ -198,6 +224,7 @@ jobs:
       V: ${{ needs.validate.outputs.version }}
       DOCKER_HUB: ${{ needs.build-and-push.outputs.docker_hub }}
       GHCR_OT: ${{ needs.build-and-push.outputs.ghcr_ot }}
+      GHCR_OT_ACCOUNT: ${{ needs.build-and-push.outputs.ghcr_ot_account }}
       GHCR_PERSONAL: ${{ needs.build-and-push.outputs.ghcr_personal }}
     steps:
       - name: Summary
@@ -211,5 +238,6 @@ jobs:
           }
           report "$DOCKER_HUB" "interchouette/ot-screener"
           report "$GHCR_OT" "ghcr.io/open-trading-ai/ot-screener"
+          report "$GHCR_OT_ACCOUNT" "OpenTradingAI GHCR mirror"
           report "$GHCR_PERSONAL" "personal GHCR mirror"
           echo "Attached release binaries: ot-screener, ot-screener-mcp, ot-screener-tui"

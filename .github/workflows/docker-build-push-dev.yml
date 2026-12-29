@@ -13,6 +13,9 @@ jobs:
   build-push-dev:
     name: Build and Push Docker Image :dev
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     env:
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
@@ -47,7 +50,7 @@ jobs:
           EOF
           make docker-build-dev APP_VERSION=dev APP_REVISION="$revision" OCI_LABEL_FILE="$RUNNER_TEMP/oci-labels"
 
-      # Personal GHCR before org GHCR (avoids cross-namespace blob mount errors).
+      # Non-org GHCR before product org (avoids Mounted-from + denied).
       - name: Log in to personal GHCR
         id: login-personal
         continue-on-error: true
@@ -69,8 +72,8 @@ jobs:
           docker tag ot-screener:dev "$image"
           docker push "$image"
 
-      - name: Log in to GHCR (open-trading-ai)
-        id: login-org
+      - name: Log in to GHCR (OpenTradingAI)
+        id: login-account
         continue-on-error: true
         if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != ''
         uses: docker/login-action@v4
@@ -79,11 +82,16 @@ jobs:
           username: ${{ env.GHCR_USERNAME_OT }}
           password: ${{ env.GHCR_PAT_OT }}
 
-      - name: Push :dev to GHCR (open-trading-ai)
-        id: push-org
+      - name: Push :dev to GHCR (OpenTradingAI)
+        id: push-account
         continue-on-error: true
-        if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != '' && steps.login-org.outcome == 'success'
-        run: make docker-push-dev-ghcr
+        if: env.GHCR_USERNAME_OT != '' && env.GHCR_PAT_OT != '' && steps.login-account.outcome == 'success'
+        shell: bash
+        run: |
+          owner="$(printf '%s' "$GHCR_USERNAME_OT" | tr '[:upper:]' '[:lower:]')"
+          image="ghcr.io/${owner}/ot-screener:dev"
+          docker tag ot-screener:dev "$image"
+          docker push "$image"
 
       - name: Log in to Docker Hub
         id: login-hub
@@ -100,11 +108,29 @@ jobs:
         if: env.DOCKER_USERNAME != '' && env.DOCKER_PASSWORD != '' && steps.login-hub.outcome == 'success'
         run: make docker-push-dev-hub
 
+      - name: Log in to GHCR (product org)
+        id: login-org
+        continue-on-error: true
+        if: github.repository == 'open-trading-ai/ot-screener'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push :dev to GHCR (open-trading-ai)
+        id: push-org
+        continue-on-error: true
+        if: github.repository == 'open-trading-ai/ot-screener' && steps.login-org.outcome == 'success'
+        run: make docker-push-dev-ghcr
+
       - name: Fail if any registry publication failed
         if: ${{ !cancelled() }}
         env:
           PERSONAL_LOGIN: ${{ steps.login-personal.outcome }}
           PERSONAL_PUSH: ${{ steps.push-personal.outcome }}
+          ACCOUNT_LOGIN: ${{ steps.login-account.outcome }}
+          ACCOUNT_PUSH: ${{ steps.push-account.outcome }}
           ORG_LOGIN: ${{ steps.login-org.outcome }}
           ORG_PUSH: ${{ steps.push-org.outcome }}
           HUB_LOGIN: ${{ steps.login-hub.outcome }}
@@ -119,6 +145,7 @@ jobs:
             fi
           }
           report "personal GHCR" "$PERSONAL_LOGIN" "$PERSONAL_PUSH"
+          report "OpenTradingAI GHCR" "$ACCOUNT_LOGIN" "$ACCOUNT_PUSH"
           report "organization GHCR" "$ORG_LOGIN" "$ORG_PUSH"
           report "Docker Hub" "$HUB_LOGIN" "$HUB_PUSH"
           exit "$failed"

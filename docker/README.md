@@ -18,8 +18,10 @@ Size-optimized multi-stage build → `gcr.io/distroless/cc-debian13:nonroot` (De
 | --- | --- | --- |
 | Docker Hub | `interchouette/ot-screener` | [hub.docker.com/r/interchouette/ot-screener](https://hub.docker.com/r/interchouette/ot-screener) |
 | GHCR | `ghcr.io/open-trading-ai/ot-screener` | [open-trading-ai packages](https://github.com/orgs/open-trading-ai/packages) |
+| GHCR (OpenTradingAI account mirror) | `ghcr.io/<lowercased GHCR_USERNAME_OT>/ot-screener` | GitHub packages of the account set by `GHCR_USERNAME_OT` |
+| GHCR (personal mirror) | `ghcr.io/<lowercased GHCR_USERNAME>/ot-screener` | GitHub packages of the account set by `GHCR_USERNAME` |
 
-GitHub Actions publishes to Docker Hub `interchouette/ot-screener`, GHCR `ghcr.io/open-trading-ai/ot-screener`, and an optional personal GHCR mirror for each registry whose credentials are configured.
+GitHub Actions publishes independently to Docker Hub `interchouette/ot-screener`, the organization GHCR image `ghcr.io/open-trading-ai/ot-screener`, and optional OpenTradingAI and personal GHCR mirrors. The organization image is published with the workflow's built-in `GITHUB_TOKEN`; each other destination is published only when its credentials are configured.
 
 
 ```bash
@@ -110,7 +112,8 @@ make version-show
 | --- | --- |
 | `DOCKER_USERNAME` / `DOCKER_PASSWORD` | Docker Hub (`interchouette/ot-screener`) |
 | `GHCR_USERNAME` / `GHCR_PAT` | Personal GHCR mirror (`ghcr.io/<lowercased GHCR_USERNAME>/ot-screener`) |
-| `GHCR_USERNAME_OT` / `GHCR_PAT_OT` | `ghcr.io/open-trading-ai/ot-screener` |
+| `GHCR_USERNAME_OT` / `GHCR_PAT_OT` | OpenTradingAI account GHCR mirror (`ghcr.io/<lowercased GHCR_USERNAME_OT>/ot-screener`) |
+| `GITHUB_TOKEN` (built-in, `packages: write`) | Organization GHCR (`ghcr.io/open-trading-ai/ot-screener`); no secret to configure |
 
 ## Notes
 
