@@ -1,4 +1,5 @@
 # OT Screener local configuration example.
+# Optional alternative to .env (see .env.example).
 # Copy this file to ot-screener.toml (gitignored) or
 # $XDG_CONFIG_HOME/ot-screener/ot-screener.toml and fill in your values.
 #
@@ -54,3 +55,11 @@ timeout_secs = 30
 # Origin = "https://example.com"
 # Referer = "https://example.com/"
 # User-Agent = "ot-screener/0.1.0"
+
+# Optional webhook alerts. No default destination.
+[webhook]
+# url = "https://hooks.example.com/alerts"
+# token = "your-token"
+# message = "Alert: {ticker}"
+# state_file = "./ot-screener-webhook-state.json"
+# timeout_secs = 15

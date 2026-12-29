@@ -6,7 +6,9 @@ All notable changes to OT Screener are documented in this file.
 
 ### Added
 
-- `scan_to_webhook` example: scan several crypto pairs once and notify a webhook, with daily deduplication and dry run by default. Example idea by Michael Benjamin (Nyria).
+- Webhook alert module and `scan --webhook` / `--send` CLI flags, with message templates, preview by default and daily deduplication. Example idea by Michael Benjamin (Nyria).
+- `scan_to_webhook` example using the webhook module.
+- Automatic loading of `.env` by the CLI, MCP server and TUI, plus a `.env.example` file and optional Compose `env_file` support. TOML configuration remains optional.
 
 ### Fixed
 

@@ -4,6 +4,9 @@ services:
     image: ghcr.io/open-trading-ai/ot-screener:latest
     ports:
       - "6790:6790"
+    env_file:
+      - path: ../.env
+        required: false
     environment:
       ENABLE_MCP: "1"
       OT_SCREENER_MCP_ADDR: "0.0.0.0:6790"

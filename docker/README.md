@@ -63,6 +63,24 @@ A leading flag is forwarded to the `ot-screener` CLI. To select another binary, 
 
 AI clients that support Streamable HTTP can use `http://localhost:6790/mcp` when the port is published. Local Cursor setups can keep spawning `ot-screener-mcp` on **stdio**.
 
+## Configuration
+
+Both Compose files load the repository root `.env` through `env_file` if that file exists
+(requires Docker Compose 2.20 or later). Explicit `environment` values override values from that file.
+
+```bash
+cp .env.example .env
+# Edit .env, then:
+docker compose -f docker/docker-compose.prod.yml up -d
+
+# Without Compose:
+docker run --rm --env-file .env ghcr.io/open-trading-ai/ot-screener:latest ot-screener scan crypto
+```
+
+Webhook deduplication needs persistent storage. When sending webhooks, set
+`OT_SCREENER_WEBHOOK_STATE_FILE` to a path on a mounted writable volume; the image runs as a
+non-root user and its `/app` directory is not writable by default.
+
 ## Tags
 
 | Tag | Who pushes | When |

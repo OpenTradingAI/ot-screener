@@ -63,8 +63,16 @@ struct Cli {
     timeout: Option<u64>,
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
+    // Load before starting runtime threads, logging, or parsing environment-based CLI flags.
+    ot_screener::config::load_dotenv()?;
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(async_main())
+}
+
+async fn async_main() -> Result<()> {
     ot_screener::logging::init_logging();
     let cli = Cli::parse();
 

@@ -9,14 +9,18 @@
 
 # Local user configuration (never commit real endpoints/headers)
 ot-screener.toml
+.env
+.env.*
+!.env.example
 
 # Generated rustdoc copy (rebuild with `make doc`)
 /docs/api-rust/**
 !/docs/api-rust/README.md
 
-# Webhook example deduplication state
-scan-to-webhook-state.json
-scan-to-webhook-state.json.tmp
+# Webhook deduplication state
+ot-screener-webhook-state.json
+ot-screener-webhook-state.json.tmp
+ot-screener-webhook-state.json.lock
 
 .cargo
 .cache-ot/

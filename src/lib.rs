@@ -66,6 +66,8 @@ pub mod ta;
 #[cfg(feature = "tui")]
 pub mod tui;
 pub mod util;
+#[cfg(feature = "webhook")]
+pub mod webhook;
 
 pub use beautify::{
     CellTone, DEFAULT_TABLE_MAX_COLUMNS, FormattedCell, RowTechMap, TableFormatOptions,
