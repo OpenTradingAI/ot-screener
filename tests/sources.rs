@@ -1,8 +1,8 @@
 // Copyright 2026 OT Screener contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Offline integration tests for pluggable DataSource implementations
-//! (FileSource + HttpSource against a local mock HTTP server) and runtime field catalogs.
+//! Offline integration tests for pluggable `DataSource` implementations
+//! (`FileSource` + `HttpSource` against a local mock HTTP server) and runtime field catalogs.
 
 use std::sync::Arc;
 

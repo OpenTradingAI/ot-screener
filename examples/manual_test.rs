@@ -1,7 +1,7 @@
 // Copyright 2026 OT Screener contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Demo for util / presets / HttpSource URL resolution / display helpers.
+//! Demo for util / presets / `HttpSource` URL resolution / display helpers.
 //!
 //! ```bash
 //! cargo run --example manual_test

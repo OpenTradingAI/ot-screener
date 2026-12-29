@@ -22,6 +22,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// One field entry returned by a scanner `metainfo` endpoint.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[allow(clippy::derive_partial_eq_without_eq)] // serde_json::Value is not Eq
 pub struct MetainfoField {
     /// Technical wire field name (e.g. `close`, `RSI`, `24h_close_change|5`).
     pub n: String,

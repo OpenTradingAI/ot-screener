@@ -47,6 +47,11 @@ pub fn build_request_headers(extra: &[(String, String)]) -> Result<HeaderMap> {
 }
 
 /// Default neutral HTTP headers (`Content-Type` + `User-Agent`, no vendor headers).
+///
+/// # Panics
+///
+/// Panics if the built-in default `User-Agent` or `Content-Type` cannot be stored as
+/// a valid HTTP header. Those constants are always valid.
 #[must_use]
 pub fn request_headers() -> HeaderMap {
     build_request_headers(&[]).expect("default headers are valid")

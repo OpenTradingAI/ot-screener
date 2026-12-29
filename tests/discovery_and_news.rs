@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Offline tests for automatic field catalog discovery, news/article retrieval,
-//! fluent sort_by chaining, field-to-field filters, and MCP filter normalization.
+//! fluent `sort_by` chaining, field-to-field filters, and MCP filter normalization.
 
 use ot_screener::config::ScreenerConfig;
 use ot_screener::core::bond::BondScreener;

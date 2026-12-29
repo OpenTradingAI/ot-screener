@@ -3,6 +3,8 @@
 
 //! Offline-friendly helpers shared by MCP tools (no rmcp dependency).
 
+use std::fmt::Write as _;
+
 pub use super::format::{
     format_discover_fields, format_field_types, format_get_preset, format_list_countries,
     format_list_exchanges, format_list_filter_operators, format_list_index_symbols,
@@ -94,7 +96,6 @@ pub async fn get_news_markdown(
     for item in items.into_iter().take(cap) {
         let provider = item.provider.as_deref().unwrap_or("-");
         let path = item.story_path.as_deref().unwrap_or("");
-        use std::fmt::Write as _;
         let _ = writeln!(
             out,
             "- **{}** ({}, {})

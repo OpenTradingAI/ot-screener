@@ -143,7 +143,7 @@ enum Commands {
     },
     /// Fetch plain-text article body for a story path returned by `news`.
     Article {
-        /// Story path (relative to article_base_url or full URL).
+        /// Story path (relative to `article_base_url` or full URL).
         story_path: String,
     },
     /// List stock markets (const → wire).
@@ -367,65 +367,13 @@ async fn run_command(command: Commands, debug: bool) -> Result<()> {
             market,
             limit,
             refresh,
-        } => {
-            let cfg = effective_config()?;
-            if refresh {
-                let report =
-                    discover_fields_for_market(&cfg, asset.asset(), market.as_deref(), true)
-                        .await?;
-                if let Some(path) = report.cache_path {
-                    eprintln!(
-                        "Refreshed {} fields for {} ({} added, cache: {})",
-                        report.total_fields,
-                        report.market,
-                        report.added_fields,
-                        path.display()
-                    );
-                } else {
-                    eprintln!(
-                        "Refreshed {} fields for {} ({} added)",
-                        report.total_fields, report.market, report.added_fields
-                    );
-                }
-            } else if let Err(err) =
-                ensure_catalog_discovered(&cfg, asset.asset(), market.as_deref()).await
-            {
-                tracing::debug!(error = %err, "auto field discovery skipped/failed");
-            }
-            let q = query.as_deref().unwrap_or("");
-            let hits = search_fields(asset.asset(), q);
-            for def in hits.into_iter().take(limit.max(1)) {
-                println!("{}  ({})", def.field_name, def.label);
-            }
-        }
+        } => run_fields(query, asset, market, limit, refresh).await?,
         Commands::News {
             symbol,
             lang,
             limit,
             json,
-        } => {
-            let cfg = effective_config()?;
-            let client = NewsClient::from_config(&cfg)?;
-            let items: Vec<_> = client
-                .get_news(symbol.as_deref(), &lang)
-                .await?
-                .into_iter()
-                .take(limit.max(1))
-                .collect();
-            if json {
-                println!("{}", serde_json::to_string_pretty(&items)?);
-            } else if items.is_empty() {
-                println!("No news items.");
-            } else {
-                for item in items {
-                    let provider = item.provider.as_deref().unwrap_or("-");
-                    println!("[{}] ({}) {}", item.published_iso, provider, item.title);
-                    if let Some(path) = item.story_path {
-                        println!("  {path}");
-                    }
-                }
-            }
-        }
+        } => run_news(symbol, lang, limit, json).await?,
         Commands::Article { story_path } => {
             let cfg = effective_config()?;
             let client = NewsClient::from_config(&cfg)?;
@@ -440,6 +388,68 @@ async fn run_command(command: Commands, debug: bool) -> Result<()> {
         Commands::Sectors => {
             for s in all_sectors() {
                 println!("{}  {}", s.const_name, s.value);
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn run_fields(
+    query: Option<String>,
+    asset: AssetArg,
+    market: Option<String>,
+    limit: usize,
+    refresh: bool,
+) -> Result<()> {
+    let cfg = effective_config()?;
+    if refresh {
+        let report =
+            discover_fields_for_market(&cfg, asset.asset(), market.as_deref(), true).await?;
+        if let Some(path) = report.cache_path {
+            eprintln!(
+                "Refreshed {} fields for {} ({} added, cache: {})",
+                report.total_fields,
+                report.market,
+                report.added_fields,
+                path.display()
+            );
+        } else {
+            eprintln!(
+                "Refreshed {} fields for {} ({} added)",
+                report.total_fields, report.market, report.added_fields
+            );
+        }
+    } else if let Err(err) = ensure_catalog_discovered(&cfg, asset.asset(), market.as_deref()).await
+    {
+        tracing::debug!(error = %err, "auto field discovery skipped/failed");
+    }
+    let q = query.as_deref().unwrap_or("");
+    let hits = search_fields(asset.asset(), q);
+    for def in hits.into_iter().take(limit.max(1)) {
+        println!("{}  ({})", def.field_name, def.label);
+    }
+    Ok(())
+}
+
+async fn run_news(symbol: Option<String>, lang: String, limit: usize, json: bool) -> Result<()> {
+    let cfg = effective_config()?;
+    let client = NewsClient::from_config(&cfg)?;
+    let items: Vec<_> = client
+        .get_news(symbol.as_deref(), &lang)
+        .await?
+        .into_iter()
+        .take(limit.max(1))
+        .collect();
+    if json {
+        println!("{}", serde_json::to_string_pretty(&items)?);
+    } else if items.is_empty() {
+        println!("No news items.");
+    } else {
+        for item in items {
+            let provider = item.provider.as_deref().unwrap_or("-");
+            println!("[{}] ({}) {}", item.published_iso, provider, item.title);
+            if let Some(path) = item.story_path {
+                println!("  {path}");
             }
         }
     }

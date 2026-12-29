@@ -5,22 +5,22 @@
 //!
 //! Canonical repository: [open-trading-ai/ot-screener](https://github.com/open-trading-ai/ot-screener).
 //!
-//! Queries any pluggable [DataSource] — either [HttpSource] (configured at runtime via
-//! environment variables, ot-screener.toml, or CLI flags) or [FileSource] (local CSV/JSON
+//! Queries any pluggable [`DataSource`]: either [`HttpSource`] (configured at runtime via
+//! environment variables, ot-screener.toml, or CLI flags) or [`FileSource`] (local CSV/JSON
 //! fixtures for offline tests and examples).
 //!
 //! # Payload shape
 //!
-//! [core::Screener::build_payload] emits a JSON object with filter, columns,
+//! [`core::Screener::build_payload`] emits a JSON object with filter, columns,
 //! range, options, symbols, optional sort, and optional top-level keys from
-//! [core::Screener::add_misc]. Filters with the same left key are merged: values
-//! accumulate and the operator may promote to in_range.
+//! [`core::Screener::add_misc`]. Filters with the same left key are merged: values
+//! accumulate and the operator may promote to `in_range`.
 //!
 //! # Rows
 //!
-//! Scan responses decode to [ScreenerRow]: each row holds a symbol string and a
+//! Scan responses decode to [`ScreenerRow`]: each row holds a symbol string and a
 //! data map keyed by **column label** (not technical field name). Labels come from
-//! the (technical, label) pairs produced by [util::get_columns_to_request].
+//! the (technical, label) pairs produced by [`util::get_columns_to_request`].
 //!
 //! # Example (offline payload)
 //!
@@ -84,8 +84,8 @@ pub use util::{format_recommendation, format_row, format_value};
 /// One row from a screener scan response.
 ///
 /// Holds a symbol plus a map of column **label** → JSON value. Labels align with the
-/// second element of each (technical_name, label) pair from
-/// [util::get_columns_to_request], not wire keys.
+/// second element of each (`technical_name`, label) pair from
+/// [`util::get_columns_to_request`], not wire keys.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[allow(clippy::derive_partial_eq_without_eq)] // serde_json::Value is not Eq
 pub struct ScreenerRow {

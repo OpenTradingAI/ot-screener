@@ -71,7 +71,7 @@ macro_rules! impl_typed_screener_common {
                 self
             }
 
-            /// Sets sort column from a FieldDef.
+            /// Sets sort column from a `FieldDef`.
             pub fn sort_by_field(
                 &mut self,
                 field: &$crate::field::FieldDef,

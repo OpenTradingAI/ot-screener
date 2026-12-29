@@ -134,7 +134,7 @@ impl Screener {
     ///
     /// Rebuilds the shared [`reqwest::Client`] so the new timeout applies to later
     /// [`Self::get`] / stream calls.
-    pub fn set_timeout(&mut self, timeout: Duration) -> &mut Self {
+    pub const fn set_timeout(&mut self, timeout: Duration) -> &mut Self {
         self.timeout = timeout;
         self
     }

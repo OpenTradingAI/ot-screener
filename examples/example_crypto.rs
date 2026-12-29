@@ -1,9 +1,9 @@
 // Copyright 2026 OT Screener contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Example crypto scan using a pluggable [ot_screener::DataSource].
+//! Example crypto scan using a pluggable [`ot_screener::DataSource`].
 //!
-//! Uses `tests/fixtures/sample_crypto.json` via [ot_screener::FileSource] by default,
+//! Uses `tests/fixtures/sample_crypto.json` via [`ot_screener::FileSource`] by default,
 //! or queries your configured `OT_SCREENER_ENDPOINT` when set in the environment.
 //!
 //! Run: `cargo run --example example_crypto`

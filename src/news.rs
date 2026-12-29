@@ -156,12 +156,11 @@ impl NewsClient {
             let related_symbols = item
                 .get("relatedSymbols")
                 .and_then(Value::as_array)
-                .map(|arr| {
+                .map_or_default(|arr| {
                     arr.iter()
                         .filter_map(|s| s.get("symbol").and_then(Value::as_str).map(str::to_string))
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             out.push(NewsItem {
                 id: item.get("id").and_then(Value::as_str).map(str::to_string),
                 title: item
@@ -264,9 +263,9 @@ pub fn unix_to_iso8601(secs: i64) -> String {
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097) as u64;
+    let doe = (z - era * 146_097).cast_unsigned();
     let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = (yoe as i64) + era * 400;
+    let y = yoe.cast_signed() + era * 400;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
     let d = doy - (153 * mp + 2) / 5 + 1;
@@ -322,7 +321,7 @@ fn extract_from_body_div(html: &str) -> Option<String> {
     }
 }
 
-fn find_open_p_tag(haystack: &str) -> Option<usize> {
+const fn find_open_p_tag(haystack: &str) -> Option<usize> {
     let bytes = haystack.as_bytes();
     let mut i = 0;
     while i + 2 < bytes.len() {
@@ -431,8 +430,7 @@ fn ast_to_text(node: &Value) -> String {
             let children = map
                 .get("children")
                 .and_then(Value::as_array)
-                .map(|arr| arr.iter().map(ast_to_text).collect::<Vec<_>>())
-                .unwrap_or_default();
+                .map_or_default(|arr| arr.iter().map(ast_to_text).collect::<Vec<_>>());
             let node_type = map.get("type").and_then(Value::as_str);
             if node_type == Some("p") {
                 let text: String = children.into_iter().filter(|t| !t.is_empty()).collect();

@@ -3,7 +3,7 @@
 
 //! ot-screener-mcp - MCP server (stdio by default, optional Streamable HTTP).
 //!
-//! Logging (stderr): RUST_LOG=ot_screener=debug or OT_SCREENER_DEBUG=1.
+//! Logging (stderr): `RUST_LOG=ot_screener=debug` or `OT_SCREENER_DEBUG=1`.
 //!
 //! ```bash
 //! ot-screener-mcp
@@ -34,27 +34,27 @@ struct Cli {
     )]
     http: bool,
 
-    /// HTTP bind address when --http is set (also: OT_SCREENER_MCP_ADDR).
+    /// HTTP bind address when --http is set (also: `OT_SCREENER_MCP_ADDR`).
     #[arg(long, env = "OT_SCREENER_MCP_ADDR", default_value = DEFAULT_HTTP_LISTEN)]
     listen: String,
 
-    /// Base HTTP scanner endpoint URL (overrides OT_SCREENER_ENDPOINT and ot-screener.toml).
+    /// Base HTTP scanner endpoint URL (overrides `OT_SCREENER_ENDPOINT` and ot-screener.toml).
     #[arg(long)]
     endpoint: Option<String>,
 
-    /// Extra HTTP header as Name: value (repeatable; overrides OT_SCREENER_HEADERS).
+    /// Extra HTTP header as Name: value (repeatable; overrides `OT_SCREENER_HEADERS`).
     #[arg(long = "header")]
     headers: Vec<String>,
 
-    /// Path to a runtime JSON field catalog (overrides OT_SCREENER_FIELDS).
+    /// Path to a runtime JSON field catalog (overrides `OT_SCREENER_FIELDS`).
     #[arg(long)]
     fields: Option<PathBuf>,
 
-    /// Path to a local CSV or JSON fixture file for offline scans (overrides OT_SCREENER_DATA_FILE).
+    /// Path to a local CSV or JSON fixture file for offline scans (overrides `OT_SCREENER_DATA_FILE`).
     #[arg(long)]
     data_file: Option<PathBuf>,
 
-    /// URL path template per market (default: {endpoint}/{market}/scan).
+    /// URL path template per market (default: `{endpoint}/{market}/scan`).
     #[arg(long)]
     path_template: Option<String>,
 

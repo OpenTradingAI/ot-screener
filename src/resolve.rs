@@ -16,14 +16,13 @@ use crate::field::{
 /// Splits an optional comma-separated string into trimmed non-empty tokens.
 #[must_use]
 pub fn parse_csv_tokens(raw: Option<&str>) -> Vec<String> {
-    raw.map(|s| {
+    raw.map_or_default(|s| {
         s.split(',')
             .map(str::trim)
             .filter(|p| !p.is_empty())
             .map(str::to_string)
             .collect()
     })
-    .unwrap_or_default()
 }
 
 /// Resolves index CSV tokens (catalog const name, wire value, or arbitrary string).

@@ -13,6 +13,15 @@ use crate::util::DEFAULT_TIMEOUT_SECS;
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
 
+/// Placeholder for the configured HTTP endpoint in URL templates.
+pub(crate) const PLACEHOLDER_ENDPOINT: &str = "{endpoint}";
+
+/// Placeholder for the market/subtype segment in URL templates.
+pub(crate) const PLACEHOLDER_MARKET: &str = "{market}";
+
+/// Alternate placeholder for the market/subtype segment in URL templates.
+pub(crate) const PLACEHOLDER_SUBTYPE: &str = "{subtype}";
+
 /// Default URL template per market/subtype.
 pub const DEFAULT_PATH_TEMPLATE: &str = "{endpoint}/{market}/scan";
 
@@ -251,7 +260,7 @@ fn unquote_toml_str(raw: &str) -> Result<String> {
             if c == '\\' {
                 match chars.next() {
                     Some('"') => out.push('"'),
-                    Some('\\') => out.push('\\'),
+                    Some('\\') | None => out.push('\\'),
                     Some('n') => out.push('\n'),
                     Some('r') => out.push('\r'),
                     Some('t') => out.push('\t'),
@@ -259,7 +268,6 @@ fn unquote_toml_str(raw: &str) -> Result<String> {
                         out.push('\\');
                         out.push(other);
                     }
-                    None => out.push('\\'),
                 }
             } else {
                 out.push(c);
@@ -273,6 +281,68 @@ fn unquote_toml_str(raw: &str) -> Result<String> {
             "expected quoted TOML string, got '{s}'"
         )))
     }
+}
+
+fn parse_toml_u64(val: &str, key: &str, line_idx: usize) -> Result<u64> {
+    val.parse().map_err(|err| {
+        OtScreenerError::Config(format!(
+            "ot-screener.toml line {}: invalid integer for '{key}': {err}",
+            line_idx + 1
+        ))
+    })
+}
+
+fn set_nonempty_string(slot: &mut Option<String>, val: &str) -> Result<()> {
+    let s = unquote_toml_str(val)?;
+    if !s.trim().is_empty() {
+        *slot = Some(s.trim().to_string());
+    }
+    Ok(())
+}
+
+fn set_nonempty_path(slot: &mut Option<PathBuf>, val: &str) -> Result<()> {
+    let s = unquote_toml_str(val)?;
+    if !s.trim().is_empty() {
+        *slot = Some(PathBuf::from(s.trim()));
+    }
+    Ok(())
+}
+
+fn apply_top_level_toml_key(
+    cfg: &mut ScreenerConfig,
+    key: &str,
+    val: &str,
+    line_idx: usize,
+) -> Result<()> {
+    match key {
+        "endpoint" => set_nonempty_string(&mut cfg.endpoint, val)?,
+        "path_template" => {
+            let s = unquote_toml_str(val)?;
+            if !s.trim().is_empty() {
+                cfg.path_template = s.trim().to_string();
+            }
+        }
+        "metainfo_path_template" => {
+            let s = unquote_toml_str(val)?;
+            if !s.trim().is_empty() {
+                cfg.metainfo_path_template = s.trim().to_string();
+            }
+        }
+        "fields_path" | "fields" => set_nonempty_path(&mut cfg.fields_path, val)?,
+        "data_file" => set_nonempty_path(&mut cfg.data_file, val)?,
+        "timeout_secs" | "timeout" => {
+            cfg.timeout_secs = parse_toml_u64(val, key, line_idx)?;
+        }
+        "cache_dir" => set_nonempty_path(&mut cfg.cache_dir, val)?,
+        "cache_ttl_secs" | "cache_ttl" => {
+            cfg.cache_ttl_secs = parse_toml_u64(val, key, line_idx)?;
+        }
+        "news_endpoint" => set_nonempty_string(&mut cfg.news_endpoint, val)?,
+        "article_base_url" => set_nonempty_string(&mut cfg.article_base_url, val)?,
+        "history_file" => set_nonempty_path(&mut cfg.history_file, val)?,
+        _ => {}
+    }
+    Ok(())
 }
 
 fn unquote_toml_key(raw: &str) -> String {
@@ -375,9 +445,9 @@ impl ScreenerConfig {
         let market = market.trim_matches('/');
         Ok(self
             .metainfo_path_template
-            .replace("{endpoint}", base)
-            .replace("{market}", market)
-            .replace("{subtype}", market))
+            .replace(PLACEHOLDER_ENDPOINT, base)
+            .replace(PLACEHOLDER_MARKET, market)
+            .replace(PLACEHOLDER_SUBTYPE, market))
     }
 
     /// Parses configuration from a TOML string.
@@ -413,81 +483,7 @@ impl ScreenerConfig {
             let val = val_raw.trim();
 
             if section.is_empty() {
-                match key.as_str() {
-                    "endpoint" => {
-                        let s = unquote_toml_str(val)?;
-                        if !s.trim().is_empty() {
-                            cfg.endpoint = Some(s.trim().to_string());
-                        }
-                    }
-                    "path_template" => {
-                        let s = unquote_toml_str(val)?;
-                        if !s.trim().is_empty() {
-                            cfg.path_template = s.trim().to_string();
-                        }
-                    }
-                    "metainfo_path_template" => {
-                        let s = unquote_toml_str(val)?;
-                        if !s.trim().is_empty() {
-                            cfg.metainfo_path_template = s.trim().to_string();
-                        }
-                    }
-                    "fields_path" | "fields" => {
-                        let s = unquote_toml_str(val)?;
-                        if !s.trim().is_empty() {
-                            cfg.fields_path = Some(PathBuf::from(s.trim()));
-                        }
-                    }
-                    "data_file" => {
-                        let s = unquote_toml_str(val)?;
-                        if !s.trim().is_empty() {
-                            cfg.data_file = Some(PathBuf::from(s.trim()));
-                        }
-                    }
-                    "timeout_secs" | "timeout" => {
-                        let parsed: u64 = val.parse().map_err(|err| {
-                            OtScreenerError::Config(format!(
-                                "ot-screener.toml line {}: invalid integer for '{key}': {err}",
-                                line_idx + 1
-                            ))
-                        })?;
-                        cfg.timeout_secs = parsed;
-                    }
-                    "cache_dir" => {
-                        let s = unquote_toml_str(val)?;
-                        if !s.trim().is_empty() {
-                            cfg.cache_dir = Some(PathBuf::from(s.trim()));
-                        }
-                    }
-                    "cache_ttl_secs" | "cache_ttl" => {
-                        let parsed: u64 = val.parse().map_err(|err| {
-                            OtScreenerError::Config(format!(
-                                "ot-screener.toml line {}: invalid integer for '{key}': {err}",
-                                line_idx + 1
-                            ))
-                        })?;
-                        cfg.cache_ttl_secs = parsed;
-                    }
-                    "news_endpoint" => {
-                        let s = unquote_toml_str(val)?;
-                        if !s.trim().is_empty() {
-                            cfg.news_endpoint = Some(s.trim().to_string());
-                        }
-                    }
-                    "article_base_url" => {
-                        let s = unquote_toml_str(val)?;
-                        if !s.trim().is_empty() {
-                            cfg.article_base_url = Some(s.trim().to_string());
-                        }
-                    }
-                    "history_file" => {
-                        let s = unquote_toml_str(val)?;
-                        if !s.trim().is_empty() {
-                            cfg.history_file = Some(PathBuf::from(s.trim()));
-                        }
-                    }
-                    _ => {}
-                }
+                apply_top_level_toml_key(&mut cfg, &key, val, line_idx)?;
             } else if section == "headers" {
                 let s = unquote_toml_str(val)?;
                 upsert_header(&mut cfg.headers, key, s);

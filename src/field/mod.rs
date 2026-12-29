@@ -4,10 +4,10 @@
 //! Runtime-loaded field catalog, presets, and generic field metadata.
 //!
 //! By default OT Screener uses a small built-in neutral catalog (common fields such
-//! as name, description, close, change, volume, market_cap_basic, RSI, and
+//! as name, description, close, change, volume, `market_cap_basic`, RSI, and
 //! Recommend.All). Users can supply a custom JSON catalog at runtime via
-//! OT_SCREENER_FIELDS, fields_path in ot-screener.toml, --fields <PATH>, or
-//! [load_catalog_from_file].
+//! `OT_SCREENER_FIELDS`, `fields_path` in ot-screener.toml, --fields <PATH>, or
+//! [`load_catalog_from_file`].
 
 use crate::error::{OtScreenerError, Result};
 use std::collections::HashMap;
@@ -120,11 +120,11 @@ pub struct NamedValue {
 /// Recommendation rating band for normalized scores in [-1.0, 1.0].
 #[derive(Debug, Clone, Copy)]
 pub struct RatingBand {
-    /// Constant name (e.g. "STRONG_BUY").
+    /// Constant name (e.g. `"STRONG_BUY"`).
     pub const_name: &'static str,
-    /// Inclusive lower bound (f64::NAN for UNKNOWN).
+    /// Inclusive lower bound (`f64::NAN` for `UNKNOWN`).
     pub min: f64,
-    /// Inclusive upper bound (f64::NAN for UNKNOWN).
+    /// Inclusive upper bound (`f64::NAN` for `UNKNOWN`).
     pub max: f64,
     /// Human label (e.g. "Strong Buy").
     pub label: &'static str,
@@ -202,9 +202,9 @@ pub struct TypeFilter {
 /// Stock subtype filter value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SymbolType {
-    /// Catalog constant name (e.g. "COMMON_STOCK").
+    /// Catalog constant name (e.g. `"COMMON_STOCK"`).
     pub const_name: String,
-    /// Wire values merged into in_range filters.
+    /// Wire values merged into `in_range` filters.
     pub values: Vec<String>,
 }
 
@@ -213,7 +213,7 @@ pub struct SymbolType {
 pub struct IndexSymbolDef {
     /// Catalog constant name.
     pub const_name: String,
-    /// Catalog symbol wire value (payload uses [to_symbolset_wire]).
+    /// Catalog symbol wire value (payload uses [`to_symbolset_wire`]).
     pub value: String,
     /// Human label.
     pub label: String,
@@ -398,6 +398,248 @@ fn map_named(raw: Vec<RawNamedValue>) -> Vec<NamedValue> {
         .collect()
 }
 
+fn common_builtin_fields() -> HashMap<String, FieldDef> {
+    let mut fields = HashMap::new();
+    fields.insert("NAME".into(), FieldDef::new("Name", "name"));
+    fields.insert(
+        "DESCRIPTION".into(),
+        FieldDef::new("Description", "description"),
+    );
+    fields.insert(
+        "PRICE".into(),
+        FieldDef::with_meta("Price", "close", Some("currency"), true, true),
+    );
+    fields.insert(
+        "CHANGE".into(),
+        FieldDef::with_meta("Change %", "change", Some("percent"), true, false),
+    );
+    fields.insert(
+        "VOLUME".into(),
+        FieldDef::with_meta("Volume", "volume", Some("number_group"), true, true),
+    );
+    fields.insert(
+        "RELATIVE_STRENGTH_INDEX_14".into(),
+        FieldDef::with_meta("RSI (14)", "RSI", Some("round"), true, true),
+    );
+    fields.insert(
+        "RECOMMENDATION".into(),
+        FieldDef::with_meta(
+            "Technical Rating",
+            "Recommend.All",
+            Some("recommendation"),
+            true,
+            false,
+        ),
+    );
+    fields
+}
+
+fn builtin_catalog() -> HashMap<String, HashMap<String, FieldDef>> {
+    let mut catalog: HashMap<String, HashMap<String, FieldDef>> = HashMap::new();
+
+    let mut crypto = common_builtin_fields();
+    crypto.insert(
+        "VOLUME_24H_IN_USD".into(),
+        FieldDef::with_meta(
+            "24h Volume",
+            "24h_vol|5",
+            Some("number_group"),
+            false,
+            false,
+        ),
+    );
+    crypto.insert(
+        "MARKET_CAP".into(),
+        FieldDef::with_meta(
+            "Market Cap",
+            "market_cap_calc",
+            Some("currency"),
+            false,
+            false,
+        ),
+    );
+    catalog.insert("crypto".into(), crypto);
+
+    let mut stock = common_builtin_fields();
+    stock.insert(
+        "MARKET_CAPITALIZATION".into(),
+        FieldDef::with_meta(
+            "Market Capitalization",
+            "market_cap_basic",
+            Some("currency"),
+            false,
+            false,
+        ),
+    );
+    stock.insert(
+        "SECTOR".into(),
+        FieldDef::with_meta("Sector", "sector", Some("text"), false, false),
+    );
+    stock.insert(
+        "INDUSTRY".into(),
+        FieldDef::with_meta("Industry", "industry", Some("text"), false, false),
+    );
+    stock.insert(
+        "COUNTRY".into(),
+        FieldDef::with_meta("Country", "country", Some("text"), false, false),
+    );
+    stock.insert(
+        "EXCHANGE".into(),
+        FieldDef::with_meta("Exchange", "exchange", Some("text"), false, false),
+    );
+    catalog.insert("stock".into(), stock);
+
+    catalog.insert("forex".into(), common_builtin_fields());
+
+    let mut bond = common_builtin_fields();
+    bond.insert(
+        "COUPON".into(),
+        FieldDef::with_meta("Coupon", "coupon", Some("percent"), false, false),
+    );
+    bond.insert(
+        "YIELD_TO_MATURITY".into(),
+        FieldDef::with_meta(
+            "Yield to Maturity",
+            "yield_to_maturity",
+            Some("percent"),
+            false,
+            false,
+        ),
+    );
+    catalog.insert("bond".into(), bond);
+
+    let mut futures = common_builtin_fields();
+    futures.insert(
+        "OPEN_INTEREST".into(),
+        FieldDef::with_meta(
+            "Open Interest",
+            "open_interest",
+            Some("number_group"),
+            false,
+            false,
+        ),
+    );
+    catalog.insert("futures".into(), futures);
+
+    let mut coin = common_builtin_fields();
+    coin.insert(
+        "MARKET_CAP".into(),
+        FieldDef::with_meta(
+            "Market Cap",
+            "market_cap_calc",
+            Some("currency"),
+            false,
+            false,
+        ),
+    );
+    catalog.insert("coin".into(), coin);
+
+    catalog
+}
+
+fn builtin_defaults() -> HashMap<String, Vec<String>> {
+    let mut defaults = HashMap::new();
+    defaults.insert(
+        "crypto".into(),
+        vec![
+            "NAME".into(),
+            "DESCRIPTION".into(),
+            "PRICE".into(),
+            "CHANGE".into(),
+            "VOLUME_24H_IN_USD".into(),
+            "MARKET_CAP".into(),
+        ],
+    );
+    defaults.insert(
+        "stock".into(),
+        vec![
+            "NAME".into(),
+            "DESCRIPTION".into(),
+            "PRICE".into(),
+            "CHANGE".into(),
+            "VOLUME".into(),
+            "MARKET_CAPITALIZATION".into(),
+            "SECTOR".into(),
+        ],
+    );
+    defaults.insert(
+        "forex".into(),
+        vec![
+            "NAME".into(),
+            "DESCRIPTION".into(),
+            "PRICE".into(),
+            "CHANGE".into(),
+        ],
+    );
+    defaults.insert(
+        "bond".into(),
+        vec![
+            "NAME".into(),
+            "DESCRIPTION".into(),
+            "PRICE".into(),
+            "COUPON".into(),
+            "YIELD_TO_MATURITY".into(),
+        ],
+    );
+    defaults.insert(
+        "futures".into(),
+        vec![
+            "NAME".into(),
+            "DESCRIPTION".into(),
+            "PRICE".into(),
+            "CHANGE".into(),
+            "VOLUME".into(),
+            "OPEN_INTEREST".into(),
+        ],
+    );
+    defaults.insert(
+        "coin".into(),
+        vec![
+            "NAME".into(),
+            "DESCRIPTION".into(),
+            "PRICE".into(),
+            "CHANGE".into(),
+            "MARKET_CAP".into(),
+        ],
+    );
+    defaults
+}
+
+fn builtin_presets() -> HashMap<String, Vec<String>> {
+    let mut presets = HashMap::new();
+    presets.insert(
+        "crypto_price".into(),
+        vec![
+            "crypto.NAME".into(),
+            "crypto.DESCRIPTION".into(),
+            "crypto.PRICE".into(),
+            "crypto.CHANGE".into(),
+            "crypto.VOLUME_24H_IN_USD".into(),
+        ],
+    );
+    presets.insert(
+        "stock_overview".into(),
+        vec![
+            "stock.NAME".into(),
+            "stock.DESCRIPTION".into(),
+            "stock.PRICE".into(),
+            "stock.CHANGE".into(),
+            "stock.VOLUME".into(),
+            "stock.MARKET_CAPITALIZATION".into(),
+        ],
+    );
+    presets.insert(
+        "stock_valuation".into(),
+        vec![
+            "stock.NAME".into(),
+            "stock.PRICE".into(),
+            "stock.MARKET_CAPITALIZATION".into(),
+            "stock.SECTOR".into(),
+        ],
+    );
+    presets
+}
+
 fn resolve_named_wire(items: &[NamedValue], token: &str) -> Option<String> {
     let upper = token.to_ascii_uppercase().replace(' ', "_");
     if let Some(found) = items.iter().find(|n| n.const_name == upper) {
@@ -414,7 +656,7 @@ impl FieldCatalog {
     ///
     /// # Errors
     ///
-    /// Returns [OtScreenerError::Json] on invalid JSON or schema mismatch.
+    /// Returns [`OtScreenerError::Json`] on invalid JSON or schema mismatch.
     pub fn from_json_str(content: &str) -> Result<Self> {
         let raw: RawFieldsJson = serde_json::from_str(content)?;
         let catalog = raw
@@ -498,242 +740,10 @@ impl FieldCatalog {
     /// Small built-in neutral catalog used when no external catalog file is configured.
     #[must_use]
     pub fn minimal_builtin() -> Self {
-        let mut catalog: HashMap<String, HashMap<String, FieldDef>> = HashMap::new();
-
-        let common = || -> HashMap<String, FieldDef> {
-            let mut m = HashMap::new();
-            m.insert("NAME".into(), FieldDef::new("Name", "name"));
-            m.insert(
-                "DESCRIPTION".into(),
-                FieldDef::new("Description", "description"),
-            );
-            m.insert(
-                "PRICE".into(),
-                FieldDef::with_meta("Price", "close", Some("currency"), true, true),
-            );
-            m.insert(
-                "CHANGE".into(),
-                FieldDef::with_meta("Change %", "change", Some("percent"), true, false),
-            );
-            m.insert(
-                "VOLUME".into(),
-                FieldDef::with_meta("Volume", "volume", Some("number_group"), true, true),
-            );
-            m.insert(
-                "RELATIVE_STRENGTH_INDEX_14".into(),
-                FieldDef::with_meta("RSI (14)", "RSI", Some("round"), true, true),
-            );
-            m.insert(
-                "RECOMMENDATION".into(),
-                FieldDef::with_meta(
-                    "Technical Rating",
-                    "Recommend.All",
-                    Some("recommendation"),
-                    true,
-                    false,
-                ),
-            );
-            m
-        };
-
-        let mut crypto = common();
-        crypto.insert(
-            "VOLUME_24H_IN_USD".into(),
-            FieldDef::with_meta(
-                "24h Volume",
-                "24h_vol|5",
-                Some("number_group"),
-                false,
-                false,
-            ),
-        );
-        crypto.insert(
-            "MARKET_CAP".into(),
-            FieldDef::with_meta(
-                "Market Cap",
-                "market_cap_calc",
-                Some("currency"),
-                false,
-                false,
-            ),
-        );
-        catalog.insert("crypto".into(), crypto);
-
-        let mut stock = common();
-        stock.insert(
-            "MARKET_CAPITALIZATION".into(),
-            FieldDef::with_meta(
-                "Market Capitalization",
-                "market_cap_basic",
-                Some("currency"),
-                false,
-                false,
-            ),
-        );
-        stock.insert(
-            "SECTOR".into(),
-            FieldDef::with_meta("Sector", "sector", Some("text"), false, false),
-        );
-        stock.insert(
-            "INDUSTRY".into(),
-            FieldDef::with_meta("Industry", "industry", Some("text"), false, false),
-        );
-        stock.insert(
-            "COUNTRY".into(),
-            FieldDef::with_meta("Country", "country", Some("text"), false, false),
-        );
-        stock.insert(
-            "EXCHANGE".into(),
-            FieldDef::with_meta("Exchange", "exchange", Some("text"), false, false),
-        );
-        catalog.insert("stock".into(), stock);
-
-        catalog.insert("forex".into(), common());
-
-        let mut bond = common();
-        bond.insert(
-            "COUPON".into(),
-            FieldDef::with_meta("Coupon", "coupon", Some("percent"), false, false),
-        );
-        bond.insert(
-            "YIELD_TO_MATURITY".into(),
-            FieldDef::with_meta(
-                "Yield to Maturity",
-                "yield_to_maturity",
-                Some("percent"),
-                false,
-                false,
-            ),
-        );
-        catalog.insert("bond".into(), bond);
-
-        let mut futures = common();
-        futures.insert(
-            "OPEN_INTEREST".into(),
-            FieldDef::with_meta(
-                "Open Interest",
-                "open_interest",
-                Some("number_group"),
-                false,
-                false,
-            ),
-        );
-        catalog.insert("futures".into(), futures);
-
-        let mut coin = common();
-        coin.insert(
-            "MARKET_CAP".into(),
-            FieldDef::with_meta(
-                "Market Cap",
-                "market_cap_calc",
-                Some("currency"),
-                false,
-                false,
-            ),
-        );
-        catalog.insert("coin".into(), coin);
-
-        let mut defaults = HashMap::new();
-        defaults.insert(
-            "crypto".into(),
-            vec![
-                "NAME".into(),
-                "DESCRIPTION".into(),
-                "PRICE".into(),
-                "CHANGE".into(),
-                "VOLUME_24H_IN_USD".into(),
-                "MARKET_CAP".into(),
-            ],
-        );
-        defaults.insert(
-            "stock".into(),
-            vec![
-                "NAME".into(),
-                "DESCRIPTION".into(),
-                "PRICE".into(),
-                "CHANGE".into(),
-                "VOLUME".into(),
-                "MARKET_CAPITALIZATION".into(),
-                "SECTOR".into(),
-            ],
-        );
-        defaults.insert(
-            "forex".into(),
-            vec![
-                "NAME".into(),
-                "DESCRIPTION".into(),
-                "PRICE".into(),
-                "CHANGE".into(),
-            ],
-        );
-        defaults.insert(
-            "bond".into(),
-            vec![
-                "NAME".into(),
-                "DESCRIPTION".into(),
-                "PRICE".into(),
-                "COUPON".into(),
-                "YIELD_TO_MATURITY".into(),
-            ],
-        );
-        defaults.insert(
-            "futures".into(),
-            vec![
-                "NAME".into(),
-                "DESCRIPTION".into(),
-                "PRICE".into(),
-                "CHANGE".into(),
-                "VOLUME".into(),
-                "OPEN_INTEREST".into(),
-            ],
-        );
-        defaults.insert(
-            "coin".into(),
-            vec![
-                "NAME".into(),
-                "DESCRIPTION".into(),
-                "PRICE".into(),
-                "CHANGE".into(),
-                "MARKET_CAP".into(),
-            ],
-        );
-
-        let mut presets = HashMap::new();
-        presets.insert(
-            "crypto_price".into(),
-            vec![
-                "crypto.NAME".into(),
-                "crypto.DESCRIPTION".into(),
-                "crypto.PRICE".into(),
-                "crypto.CHANGE".into(),
-                "crypto.VOLUME_24H_IN_USD".into(),
-            ],
-        );
-        presets.insert(
-            "stock_overview".into(),
-            vec![
-                "stock.NAME".into(),
-                "stock.DESCRIPTION".into(),
-                "stock.PRICE".into(),
-                "stock.CHANGE".into(),
-                "stock.VOLUME".into(),
-                "stock.MARKET_CAPITALIZATION".into(),
-            ],
-        );
-        presets.insert(
-            "stock_valuation".into(),
-            vec![
-                "stock.NAME".into(),
-                "stock.PRICE".into(),
-                "stock.MARKET_CAPITALIZATION".into(),
-                "stock.SECTOR".into(),
-            ],
-        );
-
         Self {
-            defaults,
-            catalog,
-            presets,
+            defaults: builtin_defaults(),
+            catalog: builtin_catalog(),
+            presets: builtin_presets(),
             markets: vec![
                 Market {
                     const_name: "AMERICA".into(),
@@ -793,15 +803,12 @@ impl FieldCatalog {
     }
 
     fn defaults_for(&self, asset: Asset) -> Vec<FieldDef> {
-        self.defaults
-            .get(asset.as_str())
-            .map(|names| {
-                names
-                    .iter()
-                    .filter_map(|name| self.field(asset, name))
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.defaults.get(asset.as_str()).map_or_default(|names| {
+            names
+                .iter()
+                .filter_map(|name| self.field(asset, name))
+                .collect()
+        })
     }
 
     fn resolve_preset_ref(&self, reference: &str) -> Option<FieldDef> {
@@ -847,16 +854,16 @@ fn catalog_slot() -> &'static RwLock<Arc<FieldCatalog>> {
     })
 }
 
-/// Returns the active runtime [FieldCatalog].
+/// Returns the active runtime [`FieldCatalog`].
 #[must_use]
 pub fn active_catalog() -> Arc<FieldCatalog> {
-    catalog_slot()
-        .read()
-        .map(|g| Arc::clone(&g))
-        .unwrap_or_else(|_| Arc::new(FieldCatalog::minimal_builtin()))
+    catalog_slot().read().map_or_else(
+        |_| Arc::new(FieldCatalog::minimal_builtin()),
+        |g| Arc::clone(&g),
+    )
 }
 
-/// Replaces the active runtime [FieldCatalog].
+/// Replaces the active runtime [`FieldCatalog`].
 pub fn set_active_catalog(catalog: FieldCatalog) {
     if let Ok(mut guard) = catalog_slot().write() {
         *guard = Arc::new(catalog);
@@ -876,13 +883,14 @@ pub fn load_catalog_from_file(path: impl AsRef<Path>) -> Result<Arc<FieldCatalog
     Ok(cat)
 }
 
-/// Resets the active catalog back to [FieldCatalog::minimal_builtin].
+/// Resets the active catalog back to [`FieldCatalog::minimal_builtin`].
 pub fn reset_catalog_to_builtin() {
     set_active_catalog(FieldCatalog::minimal_builtin());
 }
 
 /// Merges discovered field entries into the active catalog for `asset`, preserving any
 /// existing built-in or user-supplied constant keys. Returns the number of newly added entries.
+#[must_use]
 pub fn merge_discovered_fields(asset: Asset, entries: Vec<(String, FieldDef)>) -> usize {
     let Ok(mut guard) = catalog_slot().write() else {
         return 0;
@@ -906,7 +914,7 @@ pub fn merge_discovered_fields(asset: Asset, entries: Vec<(String, FieldDef)>) -
     added
 }
 
-/// Resolves a field by constant name, technical field_name, or label (case-insensitive).
+/// Resolves a field by constant name, technical `field_name`, or label (case-insensitive).
 #[must_use]
 pub fn resolve_field(asset: Asset, name: &str) -> Option<(String, FieldDef)> {
     let cat = active_catalog();
@@ -940,7 +948,7 @@ pub fn resolve_field(asset: Asset, name: &str) -> Option<(String, FieldDef)> {
 ///
 /// # Errors
 ///
-/// Returns [OtScreenerError::InvalidRequest] when const_name is missing from the active catalog.
+/// Returns [`OtScreenerError::InvalidRequest`] when `const_name` is missing from the active catalog.
 pub fn require_field(asset: Asset, const_name: &str) -> Result<FieldDef> {
     active_catalog().field(asset, const_name).ok_or_else(|| {
         OtScreenerError::InvalidRequest(format!(
@@ -954,7 +962,7 @@ pub fn require_field(asset: Asset, const_name: &str) -> Result<FieldDef> {
 ///
 /// # Errors
 ///
-/// Returns [OtScreenerError::InvalidRequest] when the preset is unknown or empty.
+/// Returns [`OtScreenerError::InvalidRequest`] when the preset is unknown or empty.
 pub fn get_preset(name: &str) -> Result<Vec<FieldDef>> {
     active_catalog().preset(name)
 }
@@ -968,7 +976,7 @@ pub fn list_presets() -> Vec<String> {
     names
 }
 
-/// Searches the active catalog for asset by substring against const name, field_name, or label.
+/// Searches the active catalog for asset by substring against const name, `field_name`, or label.
 #[must_use]
 pub fn search_fields(asset: Asset, query: &str) -> Vec<FieldDef> {
     let cat = active_catalog();

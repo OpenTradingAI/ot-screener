@@ -379,7 +379,7 @@ impl OtScreenerMcp {
         )
     }
 
-    /// Fetch full plain-text article body from a story_path returned by get_news.
+    /// Fetch full plain-text article body from a `story_path` returned by `get_news`.
     #[tool(description = "Fetch plain-text article body for a story_path from get_news")]
     async fn get_article(
         &self,

@@ -3,13 +3,16 @@
 
 //! Pluggable data sources for the screener engine.
 //!
-//! Implement [DataSource] to connect any market data backend. Two implementations
+//! Implement [`DataSource`] to connect any market data backend. Two implementations
 //! ship out of the box:
-//! - [HttpSource]: generic JSON-over-HTTP scanner client configured at runtime
-//! - [FileSource]: local CSV/JSON fixture reader for offline tests, examples, and demos
+//! - [`HttpSource`]: generic JSON-over-HTTP scanner client configured at runtime
+//! - [`FileSource`]: local CSV/JSON fixture reader for offline tests, examples, and demos
 
 use crate::ScreenerRow;
-use crate::config::{DEFAULT_PATH_TEMPLATE, ScreenerConfig};
+use crate::config::{
+    DEFAULT_PATH_TEMPLATE, PLACEHOLDER_ENDPOINT, PLACEHOLDER_MARKET, PLACEHOLDER_SUBTYPE,
+    ScreenerConfig,
+};
 use crate::core::{Screener, truncate_http_body};
 use crate::error::{OtScreenerError, Result};
 use crate::filter::{Filter, FilterOperator};
@@ -22,40 +25,40 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Boxed future returned by [DataSource::scan].
+/// Boxed future returned by [`DataSource::scan`].
 pub type ScanFuture<'a> = Pin<Box<dyn Future<Output = Result<Vec<ScreenerRow>>> + Send + 'a>>;
 
-/// Structured scan request passed to a [DataSource].
+/// Structured scan request passed to a [`DataSource`].
 #[derive(Debug, Clone)]
 pub struct ScanRequest {
     /// Market / asset subtype segment (e.g. "crypto", "global", "forex").
     pub market: String,
-    /// Ordered (technical_name, label) pairs requested for each row.
+    /// Ordered (`technical_name`, label) pairs requested for each row.
     pub columns: Vec<(String, String)>,
     /// Pre-assembled JSON POST payload for HTTP-compatible scanner endpoints.
     pub payload: Value,
-    /// Structured filter list (used by local sources such as [FileSource]).
+    /// Structured filter list (used by local sources such as [`FileSource`]).
     pub filters: Vec<Filter>,
-    /// Optional (technical_field, ascending) sort specification.
+    /// Optional (`technical_field`, ascending) sort specification.
     pub sort: Option<(String, bool)>,
     /// Result window (from, to) where to is exclusive.
     pub range: (u32, u32),
-    /// Optional market filters (e.g. ["america"]).
+    /// Optional market filters (e.g. `"america"`).
     pub markets: Option<Vec<String>>,
     /// Emit debug tracing logs for this request.
     pub debug: bool,
 }
 
-/// Pluggable backend queried by [Screener].
+/// Pluggable backend queried by [`Screener`].
 pub trait DataSource: Send + Sync + std::fmt::Debug {
-    /// Executes one scan request and returns decoded [ScreenerRow]s.
+    /// Executes one scan request and returns decoded [`ScreenerRow`]s.
     fn scan<'a>(&'a self, request: &'a ScanRequest) -> ScanFuture<'a>;
 }
 
 /// Generic JSON-over-HTTP scanner client configured at runtime.
 ///
 /// No default endpoint URL is embedded; callers supply an endpoint URL via
-/// [HttpSource::new], [HttpSource::from_config], environment variables, or
+/// [`HttpSource::new`], [`HttpSource::from_config`], environment variables, or
 /// ot-screener.toml.
 #[derive(Debug, Clone)]
 pub struct HttpSource {
@@ -72,7 +75,7 @@ impl HttpSource {
     ///
     /// # Errors
     ///
-    /// Returns [OtScreenerError::Config] when endpoint is empty or client setup fails.
+    /// Returns [`OtScreenerError::Config`] when endpoint is empty or client setup fails.
     pub fn new(endpoint: impl Into<String>) -> Result<Self> {
         let endpoint = endpoint.into().trim().to_string();
         if endpoint.is_empty() {
@@ -86,11 +89,11 @@ impl HttpSource {
         )
     }
 
-    /// Creates an HTTP source that POSTs directly to exact_url regardless of market.
+    /// Creates an HTTP source that POSTs directly to `exact_url` regardless of market.
     ///
     /// # Errors
     ///
-    /// Returns [OtScreenerError::Config] when exact_url is empty or client setup fails.
+    /// Returns [`OtScreenerError::Config`] when `exact_url` is empty or client setup fails.
     pub fn for_exact_url(exact_url: impl Into<String>) -> Result<Self> {
         let url = exact_url.into().trim().to_string();
         if url.is_empty() {
@@ -104,11 +107,11 @@ impl HttpSource {
         )
     }
 
-    /// Builds an [HttpSource] from a [ScreenerConfig].
+    /// Builds an [`HttpSource`] from a [`ScreenerConfig`].
     ///
     /// # Errors
     ///
-    /// Returns [OtScreenerError::Config] when no endpoint is configured or headers are invalid.
+    /// Returns [`OtScreenerError::Config`] when no endpoint is configured or headers are invalid.
     pub fn from_config(config: &ScreenerConfig) -> Result<Self> {
         let endpoint = config
             .endpoint
@@ -157,7 +160,7 @@ impl HttpSource {
     ///
     /// # Errors
     ///
-    /// Returns [OtScreenerError::Config] if the header name or value is invalid.
+    /// Returns [`OtScreenerError::Config`] if the header name or value is invalid.
     pub fn with_header(
         mut self,
         name: impl Into<String>,
@@ -186,7 +189,7 @@ impl HttpSource {
     ///
     /// # Errors
     ///
-    /// Returns [OtScreenerError::Config] if client rebuild fails.
+    /// Returns [`OtScreenerError::Config`] if client rebuild fails.
     pub fn with_timeout(self, timeout: Duration) -> Result<Self> {
         Self::build(self.endpoint, self.path_template, self.headers, timeout)
     }
@@ -196,9 +199,9 @@ impl HttpSource {
     pub fn resolve_url(&self, market: &str) -> String {
         let base = self.endpoint.trim_end_matches('/');
         self.path_template
-            .replace("{endpoint}", base)
-            .replace("{market}", market)
-            .replace("{subtype}", market)
+            .replace(PLACEHOLDER_ENDPOINT, base)
+            .replace(PLACEHOLDER_MARKET, market)
+            .replace(PLACEHOLDER_SUBTYPE, market)
     }
 }
 
@@ -251,7 +254,7 @@ struct FileRecord {
     fields: Map<String, Value>,
 }
 
-/// Offline [DataSource] backed by a local JSON or CSV fixture file.
+/// Offline [`DataSource`] backed by a local JSON or CSV fixture file.
 ///
 /// Evaluates filters, market filters, sorting, pagination, and column projection locally.
 #[derive(Debug, Clone, Default)]
@@ -306,7 +309,7 @@ impl FileSource {
     ///
     /// # Errors
     ///
-    /// Returns [OtScreenerError::Json] when the JSON shape is unsupported.
+    /// Returns [`OtScreenerError::Json`] when the JSON shape is unsupported.
     pub fn from_json_str(content: &str) -> Result<Self> {
         let value: Value = serde_json::from_str(content)?;
         let mut records = Vec::new();
@@ -335,13 +338,12 @@ impl FileSource {
                 let columns: Vec<String> = obj
                     .get("columns")
                     .and_then(Value::as_array)
-                    .map(|arr| {
+                    .map_or_default(|arr| {
                         arr.iter()
                             .filter_map(Value::as_str)
                             .map(str::to_string)
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
                 let data = obj.get("data").and_then(Value::as_array).ok_or_else(|| {
                     OtScreenerError::Json("fixture object must contain a 'data' array".into())
                 })?;
@@ -378,7 +380,7 @@ impl FileSource {
     ///
     /// # Errors
     ///
-    /// Returns [OtScreenerError::InvalidRequest] if the CSV has no header or no symbol column.
+    /// Returns [`OtScreenerError::InvalidRequest`] if the CSV has no header or no symbol column.
     pub fn from_csv_str(content: &str) -> Result<Self> {
         let mut lines = content
             .lines()
@@ -407,7 +409,7 @@ impl FileSource {
                 if idx == sym_idx {
                     continue;
                 }
-                let raw = cells.get(idx).map(String::as_str).unwrap_or("");
+                let raw = cells.get(idx).map_or("", String::as_str);
                 fields.insert(header.clone(), parse_csv_cell(raw));
             }
             records.push(FileRecord { symbol, fields });
@@ -415,7 +417,7 @@ impl FileSource {
         Ok(Self { records })
     }
 
-    /// Builds a [FileSource] directly from in-memory [ScreenerRow]s.
+    /// Builds a [`FileSource`] directly from in-memory [`ScreenerRow`]s.
     #[must_use]
     pub fn from_rows(rows: Vec<ScreenerRow>) -> Self {
         let records = rows
@@ -430,13 +432,13 @@ impl FileSource {
 
     /// Returns the number of loaded records.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.records.len()
     }
 
     /// Returns true when no records are loaded.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
 
@@ -492,11 +494,11 @@ impl DataSource for FileSource {
     }
 }
 
-/// Builds the appropriate [DataSource] for config (FileSource when data_file is set, else HttpSource).
+/// Builds the appropriate [`DataSource`] for config ([`FileSource`] when `data_file` is set, else [`HttpSource`]).
 ///
 /// # Errors
 ///
-/// Returns [OtScreenerError::Config] or I/O/parse errors when neither data_file nor endpoint is valid.
+/// Returns [`OtScreenerError::Config`] or I/O/parse errors when neither `data_file` nor endpoint is valid.
 pub fn source_from_config(config: &ScreenerConfig) -> Result<Arc<dyn DataSource>> {
     if let Some(path) = &config.data_file {
         return Ok(Arc::new(FileSource::from_file(path)?));
